@@ -1,0 +1,935 @@
+<!DOCTYPE html><html lang="en" class="h-full"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sales Register &amp; Digital Khata — Dashboard</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#2563EB',
+        'primary-hover': '#1D4ED8',
+        'primary-subtle': '#EFF6FF',
+        'primary-dark': '#1E40AF',
+        'on-primary': '#FFFFFF',
+        'border': '#E2E8F0',
+        'border-subtle': '#F1F5F9',
+        'border-strong': '#CBD5E1',
+        'text-primary': '#0F172A',
+        'text-secondary': '#475569',
+        'text-muted': '#64748B',
+        'success': '#059669',
+        'success-dark': '#047857',
+        'success-subtle': '#ECFDF5',
+        'warning': '#D97706',
+        'warning-dark': '#B45309',
+        'warning-subtle': '#FFFBEB',
+        'danger': '#DC2626',
+        'danger-dark': '#B91C1C',
+        'danger-subtle': '#FEF2F2',
+        'info': '#0284C7',
+        'info-dark': '#0369A1',
+        'info-subtle': '#F0F9FF',
+        'card-purple': '#6366F1',
+        'card-purple-dark': '#4338CA',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#0F172A',
+        'light-background': '#F8FAFC',
+        'light-on-background': '#0F172A',
+      },
+      borderRadius: {
+        'xs': '4px',
+        'sm': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        '2xs': '4px',
+        'xs': '8px',
+        'sm': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        '2xl': '32px',
+        '3xl': '40px',
+        '4xl': '48px',
+        'sidebar': '240px',
+        'header': '64px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Fragment Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.025em', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.02em', fontWeight: '600' }],
+        'headline-lg-mobile': ['20px', { lineHeight: '28px', letterSpacing: '-0.015em', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '26px', letterSpacing: '-0.015em', fontWeight: '600' }],
+        'headline-sm': ['16px', { lineHeight: '24px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '-0.01em', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '-0.005em', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0em', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '-0.005em', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0em', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.04em', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '-0.01em', fontWeight: '500' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0em', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'hover': '120ms',
+        'tap': '80ms',
+        'dropdown': '150ms',
+      },
+      transitionDelay: {
+        'hover': '0ms',
+        'tap': '0ms',
+        'dropdown': '0ms',
+      },
+      transitionTimingFunction: {
+        'hover': 'ease-out',
+        'tap': 'cubic-bezier(0.4, 0, 0.2, 1)',
+        'dropdown': 'cubic-bezier(0.16, 1, 0.3, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Fragment+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-background text-light-on-surface font-body min-h-[1024px] antialiased flex selection:bg-primary-subtle selection:text-primary" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Desktop App Shell Sidebar (Shopify Admin Inspired, 240px) -->
+  <aside class="w-60 min-h-[1024px] bg-light-surface border-r border-border flex flex-col shrink-0 sticky top-0 z-30" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Store & Brand Switcher Header -->
+    <div class="h-16 px-5 border-b border-border flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-lg bg-primary text-on-primary flex items-center justify-center font-bold text-label-md tracking-tight shadow-sm">
+          <span>AL</span>
+        </div>
+        <div class="leading-none">
+          <div class="font-headline font-semibold text-text-primary text-body-md tracking-tight">Apex Ledger</div>
+          <div class="text-label-sm text-text-secondary mt-0.5">Sharma Traders (HQ)</div>
+        </div>
+      </div>
+      <button type="button" aria-label="Switch store" class="text-text-secondary hover:text-text-primary p-1 rounded transition duration-hover">
+        <span class="material-symbols-outlined text-[18px]">unfold_more</span>
+      </button>
+    </div>
+
+    <!-- Navigation Menu Links -->
+    <nav class="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+      <!-- Dashboard (Active) -->
+      <a href="#" class="flex items-center gap-3 px-3 py-2 text-primary-dark bg-primary-subtle font-label text-label-md rounded-md transition duration-hover font-semibold">
+        <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: &#39;FILL&#39; 1;">dashboard</span>
+        <span>Dashboard</span>
+      </a>
+
+      <!-- New Bill -->
+      <a href="#" class="flex items-center gap-3 px-3 py-2 text-text-secondary hover:text-text-primary hover:bg-border-subtle font-label text-label-md rounded-md transition duration-hover">
+        <span class="material-symbols-outlined text-[20px]">add_circle</span>
+        <span>New Bill</span>
+      </a>
+
+      <!-- Sales Register -->
+      <a href="#" class="flex items-center gap-3 px-3 py-2 text-text-secondary hover:text-text-primary hover:bg-border-subtle font-label text-label-md rounded-md transition duration-hover">
+        <span class="material-symbols-outlined text-[20px]">receipt_long</span>
+        <span>Sales Register</span>
+      </a>
+
+      <!-- Customers -->
+      <a href="#" class="flex items-center gap-3 px-3 py-2 text-text-secondary hover:text-text-primary hover:bg-border-subtle font-label text-label-md rounded-md transition duration-hover">
+        <span class="material-symbols-outlined text-[20px]">group</span>
+        <span>Customers</span>
+      </a>
+
+      <!-- Khata -->
+      <a href="#" class="flex items-center justify-between px-3 py-2 text-text-secondary hover:text-text-primary hover:bg-border-subtle font-label text-label-md rounded-md transition duration-hover">
+        <div class="flex items-center gap-3">
+          <span class="material-symbols-outlined text-[20px]">book</span>
+          <span>Khata</span>
+        </div>
+        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-label-sm font-semibold bg-danger-subtle text-danger-dark border border-danger/30">Udhaar</span>
+      </a>
+
+      <!-- Products -->
+      <a href="#" class="flex items-center gap-3 px-3 py-2 text-text-secondary hover:text-text-primary hover:bg-border-subtle font-label text-label-md rounded-md transition duration-hover">
+        <span class="material-symbols-outlined text-[20px]">inventory_2</span>
+        <span>Products</span>
+      </a>
+
+      <!-- Reports -->
+      <a href="#" class="flex items-center gap-3 px-3 py-2 text-text-secondary hover:text-text-primary hover:bg-border-subtle font-label text-label-md rounded-md transition duration-hover">
+        <span class="material-symbols-outlined text-[20px]">query_stats</span>
+        <span>Reports</span>
+      </a>
+
+      <div class="pt-4 pb-1">
+        <div class="px-3 text-label-sm font-semibold text-text-secondary uppercase tracking-wider">Administration</div>
+      </div>
+
+      <!-- Settings -->
+      <a href="#" class="flex items-center gap-3 px-3 py-2 text-text-secondary hover:text-text-primary hover:bg-border-subtle font-label text-label-md rounded-md transition duration-hover">
+        <span class="material-symbols-outlined text-[20px]">settings</span>
+        <span>Settings</span>
+      </a>
+
+      <!-- User Management (Admin Only Badge) -->
+      <a href="#" class="flex items-center justify-between px-3 py-2 text-text-secondary hover:text-text-primary hover:bg-border-subtle font-label text-label-md rounded-md transition duration-hover">
+        <div class="flex items-center gap-3">
+          <span class="material-symbols-outlined text-[20px]">admin_panel_settings</span>
+          <span>User Management</span>
+        </div>
+        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-label-sm font-semibold bg-border-strong text-text-primary">Admin</span>
+      </a>
+    </nav>
+
+    <!-- Sidebar Bottom Terminal/Cashier Status -->
+    <div class="p-3 border-t border-border">
+      <div class="p-3 bg-light-background rounded-lg border border-border flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-success"></span>
+          <div class="text-body-sm font-medium text-text-primary">POS Online</div>
+        </div>
+        <div class="text-mono-sm font-mono text-text-secondary">v2.4.1</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content Shell -->
+  <div class="flex-1 flex flex-col min-w-0">
+    <!-- Top Header (Stripe Elegance) -->
+    <header class="h-16 px-8 bg-light-surface border-b border-border flex items-center justify-between sticky top-0 z-20 shadow-[0_1px_2px_0_rgba(15,23,42,0.03)]">
+      <!-- Page Title & Breadcrumb -->
+      <div class="flex items-center gap-3">
+        <h1 class="font-headline font-semibold text-headline-md text-text-primary tracking-tight">Dashboard</h1>
+        <span class="text-text-secondary font-medium">/</span>
+        <span class="text-body-sm text-text-secondary">Retail Overview</span>
+      </div>
+
+      <!-- Header Global Actions: Date Selector, Notifications, User Menu -->
+      <div class="flex items-center gap-3">
+        <!-- Date Selector Control -->
+        <div class="flex items-center gap-2 bg-light-surface border border-border hover:border-border-strong rounded-md px-3 py-1.5 shadow-sm text-text-primary text-body-sm transition duration-hover cursor-pointer">
+          <span class="material-symbols-outlined text-[18px] text-text-secondary">calendar_today</span>
+          <span class="font-medium">Today: Nov 19, 2026</span>
+          <span class="material-symbols-outlined text-[16px] text-text-secondary">arrow_drop_down</span>
+        </div>
+
+        <!-- Notification Icon with Badge -->
+        <button type="button" aria-label="Notifications" class="relative p-2 text-text-secondary hover:text-text-primary bg-light-surface hover:bg-border-subtle border border-border rounded-md shadow-sm transition duration-hover">
+          <span class="material-symbols-outlined text-[20px]">notifications</span>
+          <span class="absolute top-1.5 right-1.5 w-2 h-2 bg-danger rounded-full ring-2 ring-light-surface"></span>
+        </button>
+
+        <div class="h-5 w-px bg-border"></div>
+
+        <!-- User Profile Menu -->
+        <div class="flex items-center gap-3 pl-1">
+          <div class="flex items-center gap-2.5 cursor-pointer group">
+            <div class="w-8 h-8 rounded-full bg-primary-dark text-on-primary flex items-center justify-center font-semibold text-label-sm shadow-sm">
+              RK
+            </div>
+            <div class="text-left hidden lg:block leading-tight">
+              <div class="font-label text-label-md text-text-primary group-hover:text-primary-dark transition duration-hover font-medium">Rajesh Kumar</div>
+              <div class="text-label-sm text-text-secondary">Administrator</div>
+            </div>
+            <span class="material-symbols-outlined text-[18px] text-text-secondary group-hover:text-text-primary transition duration-hover">expand_more</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main View Scrollable Container -->
+    <main class="flex-1 p-8 space-y-6 max-w-7xl w-full mx-auto">
+      
+      <!-- Welcome Banner Section with Prominent New Bill Button -->
+      <section class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-light-surface border border-border rounded-xl p-6 shadow-[0_1px_3px_0_rgba(15,23,42,0.04)]">
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h2 class="font-headline font-semibold text-headline-lg text-text-primary tracking-tight text-balance">Welcome back, Rajesh! 👋</h2>
+            <span class="inline-flex items-center px-2 py-0.5 rounded text-label-sm font-semibold bg-success-subtle text-success-dark border border-success/30">Store Open</span>
+          </div>
+          <p class="text-body-md text-text-secondary mt-1">Here is what is happening across your sales counter and customer ledgers today.</p>
+        </div>
+
+        <div class="flex items-center gap-3 shrink-0 flex-wrap">
+          <!-- Secondary Action: Quick Khata Record -->
+          <button type="button" class="inline-flex items-center gap-2 px-4 py-2.5 bg-light-surface hover:bg-border-subtle border border-border text-text-primary font-label text-label-md rounded-lg shadow-sm transition duration-hover whitespace-nowrap">
+            <span class="material-symbols-outlined text-[18px] text-danger-dark">account_balance_wallet</span>
+            <span>Record Udhaar</span>
+          </button>
+
+          <!-- COMPONENT: button-primary (Prominent New Bill) -->
+          <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center gap-2 px-5 py-2.5 bg-primary hover:bg-primary-hover active:scale-[0.98] text-on-primary font-label text-label-md rounded-lg shadow-sm transition duration-hover ease-hover focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 whitespace-nowrap">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">receipt_long</span>
+            <span data-design-text-token="label-md" class="font-semibold">+ New Bill (F2)</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Four Statistics Metric Cards Grid -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <!-- Stat Card 1: Total Sales -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface border border-border hover:border-border-strong rounded-xl p-5 shadow-[0_1px_3px_0_rgba(15,23,42,0.04)] transition duration-hover">
+          <header class="flex items-center justify-between mb-2">
+            <span class="font-label text-label-md text-text-secondary font-medium">Total Sales</span>
+            <div class="w-8 h-8 rounded-lg bg-primary-subtle text-primary-dark flex items-center justify-center">
+              <span class="material-symbols-outlined text-[18px]">currency_rupee</span>
+            </div>
+          </header>
+          <div class="mt-1">
+            <div class="font-headline font-bold text-headline-lg leading-tight text-text-primary font-mono tracking-tight">₹1,48,290.00</div>
+            <div class="flex items-center gap-1.5 mt-2.5 flex-wrap">
+              <span class="inline-flex items-center text-success-dark text-label-sm font-semibold bg-success-subtle px-1.5 py-0.5 rounded border border-success/30">
+                <span class="material-symbols-outlined text-[13px]">arrow_upward</span>
+                <span>+12.8%</span>
+              </span>
+              <span class="text-body-sm text-text-secondary">vs. ₹1,31,450 yesterday</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- Stat Card 2: Total Bills -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface border border-border hover:border-border-strong rounded-xl p-5 shadow-[0_1px_3px_0_rgba(15,23,42,0.04)] transition duration-hover">
+          <header class="flex items-center justify-between mb-2">
+            <span class="font-label text-label-md text-text-secondary font-medium">Total Bills</span>
+            <div class="w-8 h-8 rounded-lg bg-info-subtle text-info-dark flex items-center justify-center">
+              <span class="material-symbols-outlined text-[18px]">receipt</span>
+            </div>
+          </header>
+          <div class="mt-1">
+            <div class="font-headline font-bold text-headline-lg leading-tight text-text-primary font-mono tracking-tight">84 <span class="text-headline-sm font-normal text-text-secondary">bills</span></div>
+            <div class="flex items-center gap-1.5 mt-2.5 flex-wrap">
+              <span class="inline-flex items-center text-success-dark text-label-sm font-semibold bg-success-subtle px-1.5 py-0.5 rounded border border-success/30">
+                <span class="material-symbols-outlined text-[13px]">arrow_upward</span>
+                <span>+9 Bills</span>
+              </span>
+              <span class="text-body-sm text-text-secondary">75 bills by this time</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- Stat Card 3: Average Bill -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface border border-border hover:border-border-strong rounded-xl p-5 shadow-[0_1px_3px_0_rgba(15,23,42,0.04)] transition duration-hover">
+          <header class="flex items-center justify-between mb-2">
+            <span class="font-label text-label-md text-text-secondary font-medium">Average Bill Value</span>
+            <div class="w-8 h-8 rounded-lg bg-border-subtle text-text-secondary flex items-center justify-center">
+              <span class="material-symbols-outlined text-[18px]">analytics</span>
+            </div>
+          </header>
+          <div class="mt-1">
+            <div class="font-headline font-bold text-headline-lg leading-tight text-text-primary font-mono tracking-tight">₹1,765.35</div>
+            <div class="flex items-center gap-1.5 mt-2.5 flex-wrap">
+              <span class="inline-flex items-center text-success-dark text-label-sm font-semibold bg-success-subtle px-1.5 py-0.5 rounded border border-success/30">
+                <span class="material-symbols-outlined text-[13px]">arrow_upward</span>
+                <span>+3.4%</span>
+              </span>
+              <span class="text-body-sm text-text-secondary">Basket size expanding</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- Stat Card 4: Outstanding Udhaar -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface border border-border hover:border-danger/30 rounded-xl p-5 shadow-[0_1px_3px_0_rgba(15,23,42,0.04)] transition duration-hover relative overflow-hidden">
+          <div class="absolute top-0 right-0 w-16 h-16 bg-danger-subtle/50 rounded-bl-full pointer-events-none"></div>
+          <header class="flex items-center justify-between mb-2 relative z-10">
+            <span class="font-label text-label-md text-text-secondary font-medium">Outstanding Udhaar</span>
+            <div class="w-8 h-8 rounded-lg bg-danger-subtle text-danger-dark flex items-center justify-center">
+              <span class="material-symbols-outlined text-[18px]">pending_actions</span>
+            </div>
+          </header>
+          <div class="mt-1 relative z-10">
+            <div class="font-headline font-bold text-headline-lg leading-tight text-danger-dark font-mono tracking-tight">₹42,850.00</div>
+            <div class="flex items-center gap-1.5 mt-2.5 flex-wrap">
+              <span class="inline-flex items-center text-danger-dark text-label-sm font-semibold bg-danger-subtle px-1.5 py-0.5 rounded border border-danger/30">
+                <span>19 Customers</span>
+              </span>
+              <span class="text-body-sm text-text-secondary">₹8,400 due this week</span>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- Middle Analytics Section: Payment Distribution (Donut Chart) & Quick Register Summary -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        
+        <!-- Payment Distribution (6 Categories Donut Chart) - 7 cols -->
+        <div class="lg:col-span-7 bg-light-surface border border-border rounded-xl p-6 shadow-[0_1px_3px_0_rgba(15,23,42,0.04)] flex flex-col justify-between">
+          <div class="flex items-center justify-between pb-4 border-b border-border">
+            <div>
+              <h3 class="font-headline font-semibold text-headline-sm text-text-primary tracking-tight">Payment Distribution</h3>
+              <p class="text-body-sm text-text-secondary mt-0.5">Breakdown of today&#39;s gross collection by settlement channels</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-body-sm font-mono text-text-secondary font-medium">Total: ₹1,48,290</span>
+              <button type="button" aria-label="Export payment summary" class="p-1.5 text-text-secondary hover:text-text-primary hover:bg-border-subtle rounded transition duration-hover">
+                <span class="material-symbols-outlined text-[18px]">more_vert</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Chart Visual and Legend Grid -->
+          <div class="py-6 flex flex-col sm:flex-row items-center justify-center gap-8">
+            <!-- SVG Donut Chart with Exact Mathematical Dasharrays -->
+            <div class="relative w-48 h-48 shrink-0 flex items-center justify-center">
+              <svg class="w-full h-full -rotate-90" viewBox="0 0 160 160">
+                <!-- SVG Circle Background Track: r=60, circumference ~ 376.99 -->
+                <circle cx="80" cy="80" r="60" fill="transparent" stroke="#F1F5F9" stroke-width="20"></circle>
+                
+                <!-- 1. UPI (38%): stroke-dasharray="143.2 377", offset 0 -->
+                <circle cx="80" cy="80" r="60" fill="transparent" stroke="#2563EB" stroke-width="20" stroke-dasharray="143.25 377" stroke-dashoffset="0" class="hover:opacity-90 transition duration-hover"></circle>
+                
+                <!-- 2. Cash (27%): stroke-dasharray="101.8 377", offset -143.25 -->
+                <circle cx="80" cy="80" r="60" fill="transparent" stroke="#059669" stroke-width="20" stroke-dasharray="101.78 377" stroke-dashoffset="-143.25" class="hover:opacity-90 transition duration-hover"></circle>
+
+                <!-- 3. Card (15%): stroke-dasharray="56.5 377", offset -245.03 -->
+                <circle cx="80" cy="80" r="60" fill="transparent" stroke="#4F46E5" stroke-width="20" stroke-dasharray="56.55 377" stroke-dashoffset="-245.03" class="hover:opacity-90 transition duration-hover"></circle>
+
+                <!-- 4. Bank Transfer (10%): stroke-dasharray="37.7 377", offset -301.58 -->
+                <circle cx="80" cy="80" r="60" fill="transparent" stroke="#0284C7" stroke-width="20" stroke-dasharray="37.7 377" stroke-dashoffset="-301.58" class="hover:opacity-90 transition duration-hover"></circle>
+
+                <!-- 5. Udhaar / Credit (6%): stroke-dasharray="22.6 377", offset -339.28 -->
+                <circle cx="80" cy="80" r="60" fill="transparent" stroke="#DC2626" stroke-width="20" stroke-dasharray="22.62 377" stroke-dashoffset="-339.28" class="hover:opacity-90 transition duration-hover"></circle>
+
+                <!-- 6. Cheque (4%): stroke-dasharray="15.1 377", offset -361.9 -->
+                <circle cx="80" cy="80" r="60" fill="transparent" stroke="#D97706" stroke-width="20" stroke-dasharray="15.08 377" stroke-dashoffset="-361.9" class="hover:opacity-90 transition duration-hover"></circle>
+              </svg>
+
+              <!-- Center Metric Inside Donut -->
+              <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+                <span class="text-label-sm font-semibold text-text-secondary uppercase tracking-wider">Settled</span>
+                <span class="font-headline font-bold text-headline-sm text-text-primary font-mono">94%</span>
+                <span class="text-label-sm text-text-secondary mt-0.5">₹1.48L Total</span>
+              </div>
+            </div>
+
+            <!-- Six Category Legend Grid -->
+            <div class="grid grid-cols-2 gap-x-5 gap-y-3 flex-1 w-full">
+              <!-- UPI (38%) -->
+              <div class="flex items-center justify-between p-2 rounded-lg hover:bg-light-background border border-transparent hover:border-border transition duration-hover">
+                <div class="flex items-center gap-2">
+                  <span class="w-3 h-3 rounded-full bg-primary shrink-0"></span>
+                  <span class="font-label text-label-md text-text-primary whitespace-nowrap">UPI</span>
+                </div>
+                <div class="text-right shrink-0">
+                  <div class="font-mono text-mono-md text-text-primary font-medium">₹56,350</div>
+                  <div class="text-label-sm text-text-secondary">38% (34 bills)</div>
+                </div>
+              </div>
+
+              <!-- Cash (27%) -->
+              <div class="flex items-center justify-between p-2 rounded-lg hover:bg-light-background border border-transparent hover:border-border transition duration-hover">
+                <div class="flex items-center gap-2">
+                  <span class="w-3 h-3 rounded-full bg-success shrink-0"></span>
+                  <span class="font-label text-label-md text-text-primary whitespace-nowrap">Cash</span>
+                </div>
+                <div class="text-right shrink-0">
+                  <div class="font-mono text-mono-md text-text-primary font-medium">₹40,040</div>
+                  <div class="text-label-sm text-text-secondary">27% (28 bills)</div>
+                </div>
+              </div>
+
+              <!-- Card (15%) -->
+              <div class="flex items-center justify-between p-2 rounded-lg hover:bg-light-background border border-transparent hover:border-border transition duration-hover">
+                <div class="flex items-center gap-2">
+                  <span class="w-3 h-3 rounded-full bg-card-purple shrink-0"></span>
+                  <span class="font-label text-label-md text-text-primary whitespace-nowrap">Card</span>
+                </div>
+                <div class="text-right shrink-0">
+                  <div class="font-mono text-mono-md text-text-primary font-medium">₹22,240</div>
+                  <div class="text-label-sm text-text-secondary">15% (11 bills)</div>
+                </div>
+              </div>
+
+              <!-- Bank Transfer (10%) -->
+              <div class="flex items-center justify-between p-2 rounded-lg hover:bg-light-background border border-transparent hover:border-border transition duration-hover">
+                <div class="flex items-center gap-2">
+                  <span class="w-3 h-3 rounded-full bg-info shrink-0"></span>
+                  <span class="font-label text-label-md text-text-primary whitespace-nowrap">Bank Tx</span>
+                </div>
+                <div class="text-right shrink-0">
+                  <div class="font-mono text-mono-md text-text-primary font-medium">₹14,830</div>
+                  <div class="text-label-sm text-text-secondary">10% (4 bills)</div>
+                </div>
+              </div>
+
+              <!-- Udhaar (6%) -->
+              <div class="flex items-center justify-between p-2 rounded-lg bg-danger-subtle/50 border border-danger/20 rounded-lg">
+                <div class="flex items-center gap-2">
+                  <span class="w-3 h-3 rounded-full bg-danger shrink-0"></span>
+                  <span class="font-label text-label-md text-danger-dark font-semibold whitespace-nowrap">Udhaar</span>
+                </div>
+                <div class="text-right shrink-0">
+                  <div class="font-mono text-mono-md text-danger-dark font-semibold">₹8,900</div>
+                  <div class="text-label-sm text-danger-dark">6% (5 bills)</div>
+                </div>
+              </div>
+
+              <!-- Cheque (4%) -->
+              <div class="flex items-center justify-between p-2 rounded-lg hover:bg-light-background border border-transparent hover:border-border transition duration-hover">
+                <div class="flex items-center gap-2">
+                  <span class="w-3 h-3 rounded-full bg-warning shrink-0"></span>
+                  <span class="font-label text-label-md text-text-primary whitespace-nowrap">Cheque</span>
+                </div>
+                <div class="text-right shrink-0">
+                  <div class="font-mono text-mono-md text-text-primary font-medium">₹5,930</div>
+                  <div class="text-label-sm text-text-secondary">4% (2 bills)</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Footer Bar -->
+          <div class="pt-3 border-t border-border flex items-center justify-between text-body-sm text-text-secondary">
+            <span class="flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[16px] text-success-dark">verified</span>
+              <span>All payments reconciled with bank statement</span>
+            </span>
+            <a href="#" class="text-primary-dark hover:text-primary font-medium font-label flex items-center gap-1">
+              <span>Detailed Breakdown</span>
+              <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Khata & Udhaar Highlights Sidebar Card - 5 cols -->
+        <div class="lg:col-span-5 bg-light-surface border border-border rounded-xl p-6 shadow-[0_1px_3px_0_rgba(15,23,42,0.04)] flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between pb-4 border-b border-border">
+              <div>
+                <h3 class="font-headline font-semibold text-headline-sm text-text-primary tracking-tight">Khata Status</h3>
+                <p class="text-body-sm text-text-secondary mt-0.5">Top overdue customer balances</p>
+              </div>
+              <span class="inline-flex items-center px-2 py-0.5 rounded text-label-sm font-semibold bg-danger-subtle text-danger-dark border border-danger/30">
+                Action Needed
+              </span>
+            </div>
+
+            <!-- Overdue Customers Mini List -->
+            <div class="divide-y divide-border-subtle mt-2">
+              <!-- Customer 1 -->
+              <div class="py-3 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                  <div class="w-9 h-9 rounded-full bg-border-subtle text-text-primary flex items-center justify-center font-semibold text-label-sm font-mono">
+                    GT
+                  </div>
+                  <div>
+                    <div class="font-label text-label-md text-text-primary font-medium">Gupta Traders</div>
+                    <div class="text-label-sm text-text-secondary">Due 5 days ago · 3 bills</div>
+                  </div>
+                </div>
+                <div class="text-right">
+                  <div class="font-mono text-mono-md font-semibold text-danger-dark">₹14,200.00</div>
+                  <button type="button" class="text-label-sm text-primary-dark hover:underline font-medium mt-0.5 flex items-center gap-0.5 justify-end">
+                    <span>Remind</span>
+                    <span class="material-symbols-outlined text-[12px]">send</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Customer 2 -->
+              <div class="py-3 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                  <div class="w-9 h-9 rounded-full bg-border-subtle text-text-primary flex items-center justify-center font-semibold text-label-sm font-mono">
+                    MK
+                  </div>
+                  <div>
+                    <div class="font-label text-label-md text-text-primary font-medium">Modern Kirana Store</div>
+                    <div class="text-label-sm text-text-secondary">Due 2 days ago · 1 bill</div>
+                  </div>
+                </div>
+                <div class="text-right">
+                  <div class="font-mono text-mono-md font-semibold text-danger-dark">₹9,850.00</div>
+                  <button type="button" class="text-label-sm text-primary-dark hover:underline font-medium mt-0.5 flex items-center gap-0.5 justify-end">
+                    <span>Remind</span>
+                    <span class="material-symbols-outlined text-[12px]">send</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Customer 3 -->
+              <div class="py-3 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                  <div class="w-9 h-9 rounded-full bg-border-subtle text-text-primary flex items-center justify-center font-semibold text-label-sm font-mono">
+                    VE
+                  </div>
+                  <div>
+                    <div class="font-label text-label-md text-text-primary font-medium">Verma Electricals</div>
+                    <div class="text-label-sm text-text-secondary">Due Today · 2 bills</div>
+                  </div>
+                </div>
+                <div class="text-right">
+                  <div class="font-mono text-mono-md font-semibold text-warning-dark">₹6,400.00</div>
+                  <button type="button" class="text-label-sm text-primary-dark hover:underline font-medium mt-0.5 flex items-center gap-0.5 justify-end">
+                    <span>Remind</span>
+                    <span class="material-symbols-outlined text-[12px]">send</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Action Card -->
+          <div class="pt-4 border-t border-border mt-2">
+            <a href="#" class="w-full flex items-center justify-center gap-2 py-2 px-3 bg-border-subtle hover:bg-border text-text-primary font-label text-label-md rounded-lg transition duration-hover font-medium">
+              <span class="material-symbols-outlined text-[18px]">menu_book</span>
+              <span>Open Complete Digital Khata</span>
+            </a>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- Recent Bills Table Section (Shopify Data Table Clarity + Stripe Typography) -->
+      <section data-component-id="table-standard" data-component-type="table" data-component-variant="standard" class="bg-light-surface border border-border rounded-xl shadow-[0_1px_3px_0_rgba(15,23,42,0.04)] overflow-hidden">
+        <!-- Table Toolbar & Filters -->
+        <div class="p-5 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <h3 class="font-headline font-semibold text-headline-sm text-text-primary tracking-tight">Recent Bills</h3>
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-label-sm font-semibold bg-border-strong text-text-primary">
+                84 Today
+              </span>
+            </div>
+            <p class="text-body-sm text-text-secondary mt-0.5">Real-time counter bills, customer assignments, and settlement records</p>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <!-- Search Bill Input -->
+            <div class="relative">
+              <span class="material-symbols-outlined absolute left-3 top-2.5 text-text-secondary text-[18px]">search</span>
+              <input type="text" placeholder="Search bill, customer..." class="pl-9 pr-3 py-1.5 text-body-sm bg-light-background border border-border rounded-md w-56 focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary text-text-primary placeholder:text-text-secondary">
+            </div>
+
+            <!-- Filter Status Button -->
+            <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-light-surface hover:bg-border-subtle border border-border rounded-md text-text-secondary hover:text-text-primary text-body-sm shadow-sm transition duration-hover">
+              <span class="material-symbols-outlined text-[16px]">tune</span>
+              <span>Filter</span>
+            </button>
+
+            <!-- Export Register -->
+            <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-light-surface hover:bg-border-subtle border border-border rounded-md text-text-secondary hover:text-text-primary text-body-sm shadow-sm transition duration-hover">
+              <span class="material-symbols-outlined text-[16px]">download</span>
+              <span>Export CSV</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Table Data Elements -->
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-border-subtle border-b border-border">
+                <th scope="col" class="py-3 px-5 font-label text-label-sm text-text-secondary uppercase tracking-wider font-semibold whitespace-nowrap min-w-[120px]">
+                  <span data-design-text-token="label-sm">Bill #</span>
+                </th>
+                <th scope="col" class="py-3 px-5 font-label text-label-sm text-text-secondary uppercase tracking-wider font-semibold whitespace-nowrap min-w-[140px]">
+                  <span data-design-text-token="label-sm">Date &amp; Time</span>
+                </th>
+                <th scope="col" class="py-3 px-5 font-label text-label-sm text-text-secondary uppercase tracking-wider font-semibold min-w-[200px]">
+                  <span data-design-text-token="label-sm">Customer</span>
+                </th>
+                <th scope="col" class="py-3 px-5 font-label text-label-sm text-text-secondary uppercase tracking-wider font-semibold text-right min-w-[120px]">
+                  <span data-design-text-token="label-sm">Amount</span>
+                </th>
+                <th scope="col" class="py-3 px-5 font-label text-label-sm text-text-secondary uppercase tracking-wider font-semibold min-w-[160px]">
+                  <span data-design-text-token="label-sm">Payment Mode</span>
+                </th>
+                <th scope="col" class="py-3 px-5 font-label text-label-sm text-text-secondary uppercase tracking-wider font-semibold min-w-[140px]">
+                  <span data-design-text-token="label-sm">Created By</span>
+                </th>
+                <th scope="col" class="py-3 px-5 font-label text-label-sm text-text-secondary uppercase tracking-wider font-semibold text-center min-w-[100px]">
+                  <span data-design-text-token="label-sm">Status</span>
+                </th>
+                <th scope="col" class="py-3 px-4 font-label text-label-sm text-text-secondary uppercase tracking-wider font-semibold text-right w-12">
+                  <span class="sr-only">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border font-body text-body-md text-text-primary">
+              
+              <!-- Row 1: UPI Paid -->
+              <tr class="hover:bg-light-background transition duration-hover ease-hover group">
+                <td class="py-3.5 px-5 font-mono text-mono-md text-primary-dark font-medium">
+                  <span data-design-text-token="mono-md">#BL-8094</span>
+                </td>
+                <td class="py-3.5 px-5 text-text-secondary text-body-sm">
+                  <span data-design-text-token="body-md">Today, 03:42 PM</span>
+                </td>
+                <td class="py-3.5 px-5">
+                  <div class="font-medium text-text-primary">Kalyan Supermarket</div>
+                  <div class="text-label-sm text-text-secondary">+91 98402 11980</div>
+                </td>
+                <td class="py-3.5 px-5 text-right font-mono text-mono-md font-medium text-text-primary">
+                  <span data-design-text-token="mono-md">₹14,350.00</span>
+                </td>
+                <td class="py-3.5 px-5">
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-label-sm font-medium bg-primary-subtle text-primary-dark border border-primary/20">
+                    <span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+                    <span>UPI (PhonePe)</span>
+                  </span>
+                </td>
+                <td class="py-3.5 px-5 text-text-secondary text-body-sm">
+                  <div class="flex items-center gap-1.5">
+                    <div class="w-5 h-5 rounded-full bg-border-strong text-text-primary flex items-center justify-center text-[10px] font-medium">A</div>
+                    <span data-design-text-token="body-md">Amit (POS-1)</span>
+                  </div>
+                </td>
+                <td class="py-3.5 px-5 text-center">
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-label-sm font-semibold bg-success-subtle text-success-dark border border-success/30">
+                    Paid
+                  </span>
+                </td>
+                <td class="py-3.5 px-4 text-right">
+                  <button type="button" aria-label="Bill actions" class="text-text-secondary hover:text-text-primary p-1 rounded hover:bg-border transition duration-hover">
+                    <span class="material-symbols-outlined text-[18px]">more_horiz</span>
+                  </button>
+                </td>
+              </tr>
+
+              <!-- Row 2: Udhaar Pending -->
+              <tr class="hover:bg-light-background transition duration-hover ease-hover group">
+                <td class="py-3.5 px-5 font-mono text-mono-md text-primary-dark font-medium">
+                  <span data-design-text-token="mono-md">#BL-8093</span>
+                </td>
+                <td class="py-3.5 px-5 text-text-secondary text-body-sm">
+                  <span data-design-text-token="body-md">Today, 03:15 PM</span>
+                </td>
+                <td class="py-3.5 px-5">
+                  <div class="font-medium text-text-primary">Gupta Traders</div>
+                  <div class="text-label-sm text-text-secondary">+91 94110 33421</div>
+                </td>
+                <td class="py-3.5 px-5 text-right font-mono text-mono-md font-medium text-danger-dark">
+                  <span data-design-text-token="mono-md">₹8,900.00</span>
+                </td>
+                <td class="py-3.5 px-5">
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-label-sm font-medium bg-danger-subtle text-danger-dark border border-danger/30">
+                    <span class="w-1.5 h-1.5 rounded-full bg-danger"></span>
+                    <span>Udhaar (Credit)</span>
+                  </span>
+                </td>
+                <td class="py-3.5 px-5 text-text-secondary text-body-sm">
+                  <div class="flex items-center gap-1.5">
+                    <div class="w-5 h-5 rounded-full bg-primary-subtle text-primary-dark flex items-center justify-center text-[10px] font-medium">R</div>
+                    <span data-design-text-token="body-md">Rajesh (Admin)</span>
+                  </div>
+                </td>
+                <td class="py-3.5 px-5 text-center">
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-label-sm font-semibold bg-danger-subtle text-danger-dark border border-danger/30">
+                    Unpaid
+                  </span>
+                </td>
+                <td class="py-3.5 px-4 text-right">
+                  <button type="button" aria-label="Bill actions" class="text-text-secondary hover:text-text-primary p-1 rounded hover:bg-border transition duration-hover">
+                    <span class="material-symbols-outlined text-[18px]">more_horiz</span>
+                  </button>
+                </td>
+              </tr>
+
+              <!-- Row 3: Cash Paid -->
+              <tr class="hover:bg-light-background transition duration-hover ease-hover group">
+                <td class="py-3.5 px-5 font-mono text-mono-md text-primary-dark font-medium">
+                  <span data-design-text-token="mono-md">#BL-8092</span>
+                </td>
+                <td class="py-3.5 px-5 text-text-secondary text-body-sm">
+                  <span data-design-text-token="body-md">Today, 02:50 PM</span>
+                </td>
+                <td class="py-3.5 px-5">
+                  <div class="font-medium text-text-primary">Walk-in Retail Customer</div>
+                  <div class="text-label-sm text-text-secondary">Counter Sale · No GSTIN</div>
+                </td>
+                <td class="py-3.5 px-5 text-right font-mono text-mono-md font-medium text-text-primary">
+                  <span data-design-text-token="mono-md">₹1,850.00</span>
+                </td>
+                <td class="py-3.5 px-5">
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-label-sm font-medium bg-success-subtle text-success-dark border border-success/30">
+                    <span class="w-1.5 h-1.5 rounded-full bg-success"></span>
+                    <span>Cash Register</span>
+                  </span>
+                </td>
+                <td class="py-3.5 px-5 text-text-secondary text-body-sm">
+                  <div class="flex items-center gap-1.5">
+                    <div class="w-5 h-5 rounded-full bg-border-strong text-text-primary flex items-center justify-center text-[10px] font-medium">P</div>
+                    <span data-design-text-token="body-md">Priya (POS-2)</span>
+                  </div>
+                </td>
+                <td class="py-3.5 px-5 text-center">
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-label-sm font-semibold bg-success-subtle text-success-dark border border-success/30">
+                    Paid
+                  </span>
+                </td>
+                <td class="py-3.5 px-4 text-right">
+                  <button type="button" aria-label="Bill actions" class="text-text-secondary hover:text-text-primary p-1 rounded hover:bg-border transition duration-hover">
+                    <span class="material-symbols-outlined text-[18px]">more_horiz</span>
+                  </button>
+                </td>
+              </tr>
+
+              <!-- Row 4: Card Paid -->
+              <tr class="hover:bg-light-background transition duration-hover ease-hover group">
+                <td class="py-3.5 px-5 font-mono text-mono-md text-primary-dark font-medium">
+                  <span data-design-text-token="mono-md">#BL-8091</span>
+                </td>
+                <td class="py-3.5 px-5 text-text-secondary text-body-sm">
+                  <span data-design-text-token="body-md">Today, 02:10 PM</span>
+                </td>
+                <td class="py-3.5 px-5">
+                  <div class="font-medium text-text-primary">Vikas Electronics</div>
+                  <div class="text-label-sm text-text-secondary">+91 99881 22340</div>
+                </td>
+                <td class="py-3.5 px-5 text-right font-mono text-mono-md font-medium text-text-primary">
+                  <span data-design-text-token="mono-md">₹22,240.00</span>
+                </td>
+                <td class="py-3.5 px-5">
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-label-sm font-medium bg-border-subtle text-text-primary border border-border">
+                    <span class="w-1.5 h-1.5 rounded-full bg-card-purple"></span>
+                    <span>Card (HDFC POS)</span>
+                  </span>
+                </td>
+                <td class="py-3.5 px-5 text-text-secondary text-body-sm">
+                  <div class="flex items-center gap-1.5">
+                    <div class="w-5 h-5 rounded-full bg-border-strong text-text-primary flex items-center justify-center text-[10px] font-medium">A</div>
+                    <span data-design-text-token="body-md">Amit (POS-1)</span>
+                  </div>
+                </td>
+                <td class="py-3.5 px-5 text-center">
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-label-sm font-semibold bg-success-subtle text-success-dark border border-success/30">
+                    Paid
+                  </span>
+                </td>
+                <td class="py-3.5 px-4 text-right">
+                  <button type="button" aria-label="Bill actions" class="text-text-secondary hover:text-text-primary p-1 rounded hover:bg-border transition duration-hover">
+                    <span class="material-symbols-outlined text-[18px]">more_horiz</span>
+                  </button>
+                </td>
+              </tr>
+
+              <!-- Row 5: Cheque Clearing -->
+              <tr class="hover:bg-light-background transition duration-hover ease-hover group">
+                <td class="py-3.5 px-5 font-mono text-mono-md text-primary-dark font-medium">
+                  <span data-design-text-token="mono-md">#BL-8090</span>
+                </td>
+                <td class="py-3.5 px-5 text-text-secondary text-body-sm">
+                  <span data-design-text-token="body-md">Today, 01:25 PM</span>
+                </td>
+                <td class="py-3.5 px-5">
+                  <div class="font-medium text-text-primary">Anand Agency</div>
+                  <div class="text-label-sm text-text-secondary">+91 98112 55670</div>
+                </td>
+                <td class="py-3.5 px-5 text-right font-mono text-mono-md font-medium text-text-primary">
+                  <span data-design-text-token="mono-md">₹5,930.00</span>
+                </td>
+                <td class="py-3.5 px-5">
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-label-sm font-medium bg-warning-subtle text-warning-dark border border-warning/30">
+                    <span class="w-1.5 h-1.5 rounded-full bg-warning"></span>
+                    <span>Cheque #40219</span>
+                  </span>
+                </td>
+                <td class="py-3.5 px-5 text-text-secondary text-body-sm">
+                  <div class="flex items-center gap-1.5">
+                    <div class="w-5 h-5 rounded-full bg-primary-subtle text-primary-dark flex items-center justify-center text-[10px] font-medium">R</div>
+                    <span data-design-text-token="body-md">Rajesh (Admin)</span>
+                  </div>
+                </td>
+                <td class="py-3.5 px-5 text-center">
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-label-sm font-semibold bg-warning-subtle text-warning-dark border border-warning/30">
+                    Clearing
+                  </span>
+                </td>
+                <td class="py-3.5 px-4 text-right">
+                  <button type="button" aria-label="Bill actions" class="text-text-secondary hover:text-text-primary p-1 rounded hover:bg-border transition duration-hover">
+                    <span class="material-symbols-outlined text-[18px]">more_horiz</span>
+                  </button>
+                </td>
+              </tr>
+
+              <!-- Row 6: Bank Transfer Paid -->
+              <tr class="hover:bg-light-background transition duration-hover ease-hover group">
+                <td class="py-3.5 px-5 font-mono text-mono-md text-primary-dark font-medium">
+                  <span data-design-text-token="mono-md">#BL-8089</span>
+                </td>
+                <td class="py-3.5 px-5 text-text-secondary text-body-sm">
+                  <span data-design-text-token="body-md">Today, 12:40 PM</span>
+                </td>
+                <td class="py-3.5 px-5">
+                  <div class="font-medium text-text-primary">Mehta Brothers Wholesale</div>
+                  <div class="text-label-sm text-text-secondary">+91 97230 44120</div>
+                </td>
+                <td class="py-3.5 px-5 text-right font-mono text-mono-md font-medium text-text-primary">
+                  <span data-design-text-token="mono-md">₹14,830.00</span>
+                </td>
+                <td class="py-3.5 px-5">
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-label-sm font-medium bg-info-subtle text-info-dark border border-info/30">
+                    <span class="w-1.5 h-1.5 rounded-full bg-info"></span>
+                    <span>NEFT / RTGS</span>
+                  </span>
+                </td>
+                <td class="py-3.5 px-5 text-text-secondary text-body-sm">
+                  <div class="flex items-center gap-1.5">
+                    <div class="w-5 h-5 rounded-full bg-primary-subtle text-primary-dark flex items-center justify-center text-[10px] font-medium">R</div>
+                    <span data-design-text-token="body-md">Rajesh (Admin)</span>
+                  </div>
+                </td>
+                <td class="py-3.5 px-5 text-center">
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-label-sm font-semibold bg-success-subtle text-success-dark border border-success/30">
+                    Paid
+                  </span>
+                </td>
+                <td class="py-3.5 px-4 text-right">
+                  <button type="button" aria-label="Bill actions" class="text-text-secondary hover:text-text-primary p-1 rounded hover:bg-border transition duration-hover">
+                    <span class="material-symbols-outlined text-[18px]">more_horiz</span>
+                  </button>
+                </td>
+              </tr>
+
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Table Pagination Footer -->
+        <div class="p-4 border-t border-border bg-light-surface flex items-center justify-between text-body-sm text-text-secondary">
+          <div class="flex items-center gap-2">
+            <span>Showing <span class="font-semibold text-text-primary">1–6</span> of <span class="font-semibold text-text-primary">84</span> bills</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" disabled class="px-2.5 py-1 rounded border border-border bg-light-background text-text-secondary cursor-not-allowed">Previous</button>
+            <button type="button" class="px-2.5 py-1 rounded border border-primary bg-primary text-on-primary font-medium">1</button>
+            <button type="button" class="px-2.5 py-1 rounded border border-border bg-light-surface hover:bg-border-subtle text-text-primary">2</button>
+            <button type="button" class="px-2.5 py-1 rounded border border-border bg-light-surface hover:bg-border-subtle text-text-primary">3</button>
+            <button type="button" class="px-2.5 py-1 rounded border border-border bg-light-surface hover:bg-border-subtle text-text-primary">Next</button>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+
+
+</body></html>

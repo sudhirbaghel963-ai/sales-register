@@ -1,0 +1,479 @@
+<!DOCTYPE html><html lang="en" class="h-full"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sales Register &amp; Khata — Mobile Dashboard</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#2563EB',
+        'primary-hover': '#1D4ED8',
+        'primary-subtle': '#EFF6FF',
+        'primary-dark': '#1E40AF',
+        'on-primary': '#FFFFFF',
+        'border': '#E2E8F0',
+        'border-subtle': '#F1F5F9',
+        'border-strong': '#CBD5E1',
+        'text-primary': '#0F172A',
+        'text-secondary': '#475569',
+        'text-muted': '#64748B',
+        'success': '#059669',
+        'success-dark': '#047857',
+        'success-subtle': '#ECFDF5',
+        'warning': '#D97706',
+        'warning-dark': '#B45309',
+        'warning-subtle': '#FFFBEB',
+        'danger': '#DC2626',
+        'danger-dark': '#B91C1C',
+        'danger-subtle': '#FEF2F2',
+        'info': '#0284C7',
+        'info-dark': '#0369A1',
+        'info-subtle': '#F0F9FF',
+        'card-purple': '#6366F1',
+        'card-purple-dark': '#4338CA',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#0F172A',
+        'light-background': '#F8FAFC',
+        'light-on-background': '#0F172A',
+      },
+      borderRadius: {
+        'xs': '4px',
+        'sm': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        '2xs': '4px',
+        'xs': '8px',
+        'sm': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        '2xl': '32px',
+        '3xl': '40px',
+        '4xl': '48px',
+        'sidebar': '240px',
+        'header': '64px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Fragment Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.025em', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.02em', fontWeight: '600' }],
+        'headline-lg-mobile': ['20px', { lineHeight: '28px', letterSpacing: '-0.015em', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '26px', letterSpacing: '-0.015em', fontWeight: '600' }],
+        'headline-sm': ['16px', { lineHeight: '24px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '-0.01em', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '-0.005em', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0em', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '-0.005em', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0em', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.04em', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '-0.01em', fontWeight: '500' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0em', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'hover': '120ms',
+        'tap': '80ms',
+        'dropdown': '150ms',
+      },
+      transitionDelay: {
+        'hover': '0ms',
+        'tap': '0ms',
+        'dropdown': '0ms',
+      },
+      transitionTimingFunction: {
+        'hover': 'ease-out',
+        'tap': 'cubic-bezier(0.4, 0, 0.2, 1)',
+        'dropdown': 'cubic-bezier(0.16, 1, 0.3, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Fragment+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-background text-light-on-surface font-body min-h-[884px] antialiased flex flex-col pb-20 selection:bg-primary-subtle selection:text-primary" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+  <!-- Compact Mobile Top Header (390px Optimized) -->
+  <header class="h-14 px-4 bg-light-surface border-b border-border flex items-center justify-between sticky top-0 z-30 shadow-[0_1px_2px_0_rgba(15,23,42,0.03)]">
+    <!-- Store Identity -->
+    <div class="flex items-center gap-2.5">
+      <div class="w-7 h-7 rounded-md bg-primary text-on-primary flex items-center justify-center font-bold text-label-sm shadow-sm">
+        <span>AL</span>
+      </div>
+      <div>
+        <h1 class="font-headline font-semibold text-label-md text-text-primary leading-tight">Apex Ledger</h1>
+        <p class="text-label-sm text-text-secondary leading-none">Sharma Traders</p>
+      </div>
+    </div>
+
+    <!-- Right Header Utilities: Date Badge, Notification, Profile -->
+    <div class="flex items-center gap-2">
+      <!-- Date Selector Dropdown -->
+      <button type="button" aria-label="Select date" class="flex items-center gap-1 px-2 py-1 bg-light-background border border-border rounded text-label-sm font-medium text-text-secondary">
+        <span>Today</span>
+        <span class="material-symbols-outlined text-[14px]">expand_more</span>
+      </button>
+
+      <!-- Notification Icon -->
+      <button type="button" aria-label="Notifications" class="relative p-1.5 text-text-secondary hover:text-text-primary rounded">
+        <span class="material-symbols-outlined text-[19px]">notifications</span>
+        <span class="absolute top-1 right-1 w-1.5 h-1.5 bg-danger rounded-full ring-2 ring-light-surface"></span>
+      </button>
+
+      <!-- User Avatar -->
+      <div class="w-7 h-7 rounded-full bg-primary-dark text-on-primary flex items-center justify-center font-semibold text-label-sm shadow-sm">
+        RK
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile Scrollable Main Body Content -->
+  <main class="flex-1 p-4 space-y-4 max-w-md mx-auto w-full">
+
+    <!-- Welcome Message & Prominent New Bill Button -->
+    <section class="bg-light-surface border border-border rounded-xl p-4 shadow-[0_1px_3px_0_rgba(15,23,42,0.04)]">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="font-headline font-semibold text-headline-sm text-text-primary">Welcome, Rajesh! 👋</h2>
+          <p class="text-body-sm text-text-secondary mt-0.5">Counter POS open &amp; synchronized</p>
+        </div>
+        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-label-sm font-semibold bg-success-subtle text-success-dark border border-success/30">
+          Live
+        </span>
+      </div>
+
+      <!-- Prominent Full-Width New Bill Button (Shopify & Stripe Action Primacy) -->
+      <div class="mt-3.5">
+        <!-- COMPONENT: button-primary -->
+        <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-primary hover:bg-primary-hover active:scale-[0.98] text-on-primary font-label text-label-md rounded-lg shadow-sm transition duration-hover font-semibold">
+          <span class="material-symbols-outlined text-[19px]" aria-hidden="true">receipt_long</span>
+          <span data-design-text-token="label-md">+ New Bill (POS)</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Responsive Statistic Cards (2x2 Grid with Tabular Numbers) -->
+    <section class="grid grid-cols-2 gap-3">
+      <!-- Stat 1: Total Sales -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface border border-border rounded-xl p-3.5 shadow-[0_1px_3px_0_rgba(15,23,42,0.04)]">
+        <div class="flex items-center justify-between">
+          <span class="text-label-sm font-label font-medium text-text-secondary">Total Sales</span>
+          <span class="material-symbols-outlined text-[16px] text-primary-dark">currency_rupee</span>
+        </div>
+        <div class="mt-1">
+          <div class="font-headline font-bold text-headline-md text-text-primary font-mono tracking-tight">₹1.48L</div>
+          <div class="flex items-center gap-1 mt-1 text-label-sm text-success-dark font-semibold">
+            <span class="material-symbols-outlined text-[12px]">arrow_upward</span>
+            <span>+12.8%</span>
+          </div>
+        </div>
+      </article>
+
+      <!-- Stat 2: Total Bills -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface border border-border rounded-xl p-3.5 shadow-[0_1px_3px_0_rgba(15,23,42,0.04)]">
+        <div class="flex items-center justify-between">
+          <span class="text-label-sm font-label font-medium text-text-secondary">Total Bills</span>
+          <span class="material-symbols-outlined text-[16px] text-info-dark">receipt</span>
+        </div>
+        <div class="mt-1">
+          <div class="font-headline font-bold text-headline-md text-text-primary font-mono tracking-tight">84 <span class="text-body-sm font-normal text-text-secondary">bills</span></div>
+          <div class="flex items-center gap-1 mt-1 text-label-sm text-success-dark font-semibold">
+            <span class="material-symbols-outlined text-[12px]">arrow_upward</span>
+            <span>+9 today</span>
+          </div>
+        </div>
+      </article>
+
+      <!-- Stat 3: Average Bill -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface border border-border rounded-xl p-3.5 shadow-[0_1px_3px_0_rgba(15,23,42,0.04)]">
+        <div class="flex items-center justify-between">
+          <span class="text-label-sm font-label font-medium text-text-secondary">Avg Bill</span>
+          <span class="material-symbols-outlined text-[16px] text-text-secondary">analytics</span>
+        </div>
+        <div class="mt-1">
+          <div class="font-headline font-bold text-headline-md text-text-primary font-mono tracking-tight">₹1,765</div>
+          <div class="flex items-center gap-1 mt-1 text-label-sm text-success-dark font-semibold">
+            <span class="material-symbols-outlined text-[12px]">arrow_upward</span>
+            <span>+3.4%</span>
+          </div>
+        </div>
+      </article>
+
+      <!-- Stat 4: Outstanding Udhaar -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface border border-border rounded-xl p-3.5 shadow-[0_1px_3px_0_rgba(15,23,42,0.04)] bg-gradient-to-br from-light-surface to-danger-subtle/30">
+        <div class="flex items-center justify-between">
+          <span class="text-label-sm font-label font-medium text-text-secondary">Due Udhaar</span>
+          <span class="material-symbols-outlined text-[16px] text-danger-dark">pending_actions</span>
+        </div>
+        <div class="mt-1">
+          <div class="font-headline font-bold text-headline-md text-danger-dark font-mono tracking-tight">₹42.8K</div>
+          <div class="flex items-center gap-1 mt-1 text-label-sm text-danger-dark font-semibold">
+            <span>19 Customers</span>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Payment Donut Chart Section (6 Categories for Mobile) -->
+    <section class="bg-light-surface border border-border rounded-xl p-4 shadow-[0_1px_3px_0_rgba(15,23,42,0.04)]">
+      <div class="flex items-center justify-between pb-3 border-b border-border">
+        <div>
+          <h3 class="font-headline font-semibold text-headline-sm text-text-primary">Payment Distribution</h3>
+          <p class="text-label-sm text-text-secondary">6 Modes Reconciled Today</p>
+        </div>
+        <span class="text-body-sm font-mono font-semibold text-text-primary">₹1,48,290</span>
+      </div>
+
+      <!-- Donut Visual + Compact Horizontal Legend -->
+      <div class="py-4 flex flex-col items-center">
+        <!-- SVG Donut Chart: 140px diameter -->
+        <div class="relative w-36 h-36 flex items-center justify-center">
+          <svg class="w-full h-full -rotate-90" viewBox="0 0 160 160">
+            <!-- Background Ring r=60 -->
+            <circle cx="80" cy="80" r="60" fill="transparent" stroke="#F1F5F9" stroke-width="18"></circle>
+
+            <!-- 1. UPI (38%) -->
+            <circle cx="80" cy="80" r="60" fill="transparent" stroke="#2563EB" stroke-width="18" stroke-dasharray="143.25 377" stroke-dashoffset="0"></circle>
+            
+            <!-- 2. Cash (27%) -->
+            <circle cx="80" cy="80" r="60" fill="transparent" stroke="#059669" stroke-width="18" stroke-dasharray="101.78 377" stroke-dashoffset="-143.25"></circle>
+
+            <!-- 3. Card (15%) -->
+            <circle cx="80" cy="80" r="60" fill="transparent" stroke="#4F46E5" stroke-width="18" stroke-dasharray="56.55 377" stroke-dashoffset="-245.03"></circle>
+
+            <!-- 4. Bank Transfer (10%) -->
+            <circle cx="80" cy="80" r="60" fill="transparent" stroke="#0284C7" stroke-width="18" stroke-dasharray="37.7 377" stroke-dashoffset="-301.58"></circle>
+
+            <!-- 5. Udhaar (6%) -->
+            <circle cx="80" cy="80" r="60" fill="transparent" stroke="#DC2626" stroke-width="18" stroke-dasharray="22.62 377" stroke-dashoffset="-339.28"></circle>
+
+            <!-- 6. Cheque (4%) -->
+            <circle cx="80" cy="80" r="60" fill="transparent" stroke="#D97706" stroke-width="18" stroke-dasharray="15.08 377" stroke-dashoffset="-361.9"></circle>
+          </svg>
+
+          <!-- Inside Donut Metric -->
+          <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+            <span class="text-label-sm text-text-secondary font-medium">UPI + Cash</span>
+            <span class="font-headline font-bold text-headline-sm text-text-primary font-mono">65%</span>
+          </div>
+        </div>
+
+        <!-- 6 Category Mobile Tag Badges -->
+        <div class="grid grid-cols-3 gap-2 w-full mt-3">
+          <div class="p-1.5 bg-light-background rounded-md text-center border border-border">
+            <div class="flex items-center justify-center gap-1">
+              <span class="w-2 h-2 rounded-full bg-primary"></span>
+              <span class="text-label-sm font-semibold text-text-primary">UPI</span>
+            </div>
+            <div class="text-mono-sm font-mono font-medium text-text-primary mt-0.5">38%</div>
+          </div>
+
+          <div class="p-1.5 bg-light-background rounded-md text-center border border-border">
+            <div class="flex items-center justify-center gap-1">
+              <span class="w-2 h-2 rounded-full bg-success"></span>
+              <span class="text-label-sm font-semibold text-text-primary">Cash</span>
+            </div>
+            <div class="text-mono-sm font-mono font-medium text-text-primary mt-0.5">27%</div>
+          </div>
+
+          <div class="p-1.5 bg-light-background rounded-md text-center border border-border">
+            <div class="flex items-center justify-center gap-1">
+              <span class="w-2 h-2 rounded-full bg-card-purple"></span>
+              <span class="text-label-sm font-semibold text-text-primary">Card</span>
+            </div>
+            <div class="text-mono-sm font-mono font-medium text-text-primary mt-0.5">15%</div>
+          </div>
+
+          <div class="p-1.5 bg-light-background rounded-md text-center border border-border">
+            <div class="flex items-center justify-center gap-1">
+              <span class="w-2 h-2 rounded-full bg-info"></span>
+              <span class="text-label-sm font-semibold text-text-primary">Bank Tx</span>
+            </div>
+            <div class="text-mono-sm font-mono font-medium text-text-primary mt-0.5">10%</div>
+          </div>
+
+          <div class="p-1.5 bg-danger-subtle/50 rounded-md text-center border border-danger/30">
+            <div class="flex items-center justify-center gap-1">
+              <span class="w-2 h-2 rounded-full bg-danger"></span>
+              <span class="text-label-sm font-semibold text-danger-dark">Udhaar</span>
+            </div>
+            <div class="text-mono-sm font-mono font-semibold text-danger-dark mt-0.5">6%</div>
+          </div>
+
+          <div class="p-1.5 bg-light-background rounded-md text-center border border-border">
+            <div class="flex items-center justify-center gap-1">
+              <span class="w-2 h-2 rounded-full bg-warning"></span>
+              <span class="text-label-sm font-semibold text-text-primary">Cheque</span>
+            </div>
+            <div class="text-mono-sm font-mono font-medium text-text-primary mt-0.5">4%</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Recent Bills in Mobile-Friendly Cards -->
+    <section class="space-y-2.5">
+      <div class="flex items-center justify-between px-1">
+        <div class="flex items-center gap-1.5">
+          <h3 class="font-headline font-semibold text-headline-sm text-text-primary">Recent Bills</h3>
+          <span class="text-label-sm font-semibold px-1.5 py-0.2 bg-border-strong rounded text-text-primary">84 Today</span>
+        </div>
+        <a href="#" class="text-body-sm text-primary-dark font-medium hover:underline">View All</a>
+      </div>
+
+      <!-- Bill Card 1: UPI Paid -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface border border-border rounded-xl p-3.5 shadow-[0_1px_3px_0_rgba(15,23,42,0.04)]">
+        <div class="flex items-start justify-between">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-mono text-mono-sm text-primary-dark font-semibold">#BL-8094</span>
+              <span class="text-label-sm text-text-secondary">· Today 03:42 PM</span>
+            </div>
+            <div class="font-medium text-text-primary text-body-md mt-1">Kalyan Supermarket</div>
+            <div class="text-label-sm text-text-secondary">Cashier: Amit (POS-1)</div>
+          </div>
+          <div class="text-right">
+            <div class="font-mono text-mono-md font-medium text-text-primary">₹14,350</div>
+            <span class="inline-flex items-center mt-1 px-2 py-0.2 rounded-full text-label-sm font-semibold bg-success-subtle text-success-dark border border-success/30">
+              Paid · UPI
+            </span>
+          </div>
+        </div>
+      </article>
+
+      <!-- Bill Card 2: Udhaar Pending -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface border border-border rounded-xl p-3.5 shadow-[0_1px_3px_0_rgba(15,23,42,0.04)]">
+        <div class="flex items-start justify-between">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-mono text-mono-sm text-primary-dark font-semibold">#BL-8093</span>
+              <span class="text-label-sm text-text-secondary">· Today 03:15 PM</span>
+            </div>
+            <div class="font-medium text-text-primary text-body-md mt-1">Gupta Traders</div>
+            <div class="text-label-sm text-text-secondary">Created: Rajesh (Admin)</div>
+          </div>
+          <div class="text-right">
+            <div class="font-mono text-mono-md font-medium text-danger-dark">₹8,900</div>
+            <span class="inline-flex items-center mt-1 px-2 py-0.2 rounded-full text-label-sm font-semibold bg-danger-subtle text-danger-dark border border-danger/30">
+              Unpaid · Udhaar
+            </span>
+          </div>
+        </div>
+      </article>
+
+      <!-- Bill Card 3: Cash Paid -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface border border-border rounded-xl p-3.5 shadow-[0_1px_3px_0_rgba(15,23,42,0.04)]">
+        <div class="flex items-start justify-between">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-mono text-mono-sm text-primary-dark font-semibold">#BL-8092</span>
+              <span class="text-label-sm text-text-secondary">· Today 02:50 PM</span>
+            </div>
+            <div class="font-medium text-text-primary text-body-md mt-1">Walk-in Retail Sale</div>
+            <div class="text-label-sm text-text-secondary">Cashier: Priya (POS-2)</div>
+          </div>
+          <div class="text-right">
+            <div class="font-mono text-mono-md font-medium text-text-primary">₹1,850</div>
+            <span class="inline-flex items-center mt-1 px-2 py-0.2 rounded-full text-label-sm font-semibold bg-success-subtle text-success-dark border border-success/30">
+              Paid · Cash
+            </span>
+          </div>
+        </div>
+      </article>
+
+      <!-- Bill Card 4: Card Paid -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface border border-border rounded-xl p-3.5 shadow-[0_1px_3px_0_rgba(15,23,42,0.04)]">
+        <div class="flex items-start justify-between">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-mono text-mono-sm text-primary-dark font-semibold">#BL-8091</span>
+              <span class="text-label-sm text-text-secondary">· Today 02:10 PM</span>
+            </div>
+            <div class="font-medium text-text-primary text-body-md mt-1">Vikas Electronics</div>
+            <div class="text-label-sm text-text-secondary">Cashier: Amit (POS-1)</div>
+          </div>
+          <div class="text-right">
+            <div class="font-mono text-mono-md font-medium text-text-primary">₹22,240</div>
+            <span class="inline-flex items-center mt-1 px-2 py-0.2 rounded-full text-label-sm font-semibold bg-success-subtle text-success-dark border border-success/30">
+              Paid · Card
+            </span>
+          </div>
+        </div>
+      </article>
+    </section>
+
+  </main>
+
+  <!-- Easy Bottom Navigation Bar (Shopify Mobile App Pattern) -->
+  <nav class="fixed bottom-0 inset-x-0 bg-light-surface border-t border-border z-40 px-3 py-1.5 shadow-[0_-1px_3px_0_rgba(15,23,42,0.05)]">
+    <div class="max-w-md mx-auto grid grid-cols-5 items-center">
+      
+      <!-- Nav 1: Dashboard (Active) -->
+      <a href="#" class="flex flex-col items-center py-1 text-primary-dark">
+        <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: &#39;FILL&#39; 1;">dashboard</span>
+        <span class="text-label-sm font-medium mt-0.5">Home</span>
+      </a>
+
+      <!-- Nav 2: Sales Register -->
+      <a href="#" class="flex flex-col items-center py-1 text-text-secondary hover:text-text-primary">
+        <span class="material-symbols-outlined text-[20px]">receipt_long</span>
+        <span class="text-label-sm font-medium mt-0.5">Register</span>
+      </a>
+
+      <!-- Nav 3: Quick Action Center Button -->
+      <div class="flex items-center justify-center">
+        <button type="button" aria-label="Quick New Bill" class="w-10 h-10 rounded-full bg-primary text-on-primary flex items-center justify-center shadow-md active:scale-95 transition duration-hover">
+          <span class="material-symbols-outlined text-[22px]">add</span>
+        </button>
+      </div>
+
+      <!-- Nav 4: Khata (Udhaar) -->
+      <a href="#" class="flex flex-col items-center py-1 text-text-secondary hover:text-text-primary relative">
+        <span class="material-symbols-outlined text-[20px]">book</span>
+        <span class="text-label-sm font-medium mt-0.5">Khata</span>
+        <span class="absolute top-1 right-3 w-2 h-2 rounded-full bg-danger"></span>
+      </a>
+
+      <!-- Nav 5: More / Menu -->
+      <a href="#" class="flex flex-col items-center py-1 text-text-secondary hover:text-text-primary">
+        <span class="material-symbols-outlined text-[20px]">menu</span>
+        <span class="text-label-sm font-medium mt-0.5">More</span>
+      </a>
+
+    </div>
+  </nav>
+
+
+
+</body></html>
