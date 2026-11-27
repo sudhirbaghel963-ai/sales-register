@@ -7,7 +7,8 @@ import { Dashboard } from './components/dashboard/Dashboard';
 import { LoginScreen } from './components/auth/LoginScreen';
 import { NewBillPOS } from './components/billing/NewBillPOS';
 import { SalesRegister } from './components/register/SalesRegister';
-import { CustomersScreen } from './components/customers/CustomersScreen';
+import { CustomersDirectoryScreen } from './components/customers/CustomersDirectoryScreen';
+import { UdhaarKhataScreen } from './components/khata/UdhaarKhataScreen';
 import { CollectionsHistoryScreen } from './components/collections/CollectionsHistoryScreen';
 import { ProductsScreen } from './components/products/ProductsScreen';
 import { ShopSettingsScreen } from './components/settings/ShopSettingsScreen';
@@ -85,8 +86,10 @@ function MainApp() {
             />
           ) : currentTab === 'register' ? (
             <SalesRegister onNewBillClick={handleNewBillClick} />
+          ) : currentTab === 'customers' ? (
+            <CustomersDirectoryScreen />
           ) : currentTab === 'khata' ? (
-            <CustomersScreen />
+            <UdhaarKhataScreen />
           ) : currentTab === 'collections' ? (
             <CollectionsHistoryScreen />
           ) : currentTab === 'products' ? (

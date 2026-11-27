@@ -10,7 +10,8 @@ export const PolarisSidebar: React.FC<PolarisSidebarProps> = ({ currentTab, onTa
     { id: 'dashboard', label: 'Home', icon: 'home' },
     { id: 'pos', label: 'POS Billing', icon: 'point_of_sale', badge: 'F2' },
     { id: 'register', label: 'Orders & Register', icon: 'receipt_long' },
-    { id: 'khata', label: 'Customers & Khata', icon: 'group', badge: 'Udhaar' },
+    { id: 'customers', label: 'Customers', icon: 'group' },
+    { id: 'khata', label: 'Udhaar Khata', icon: 'menu_book', badge: 'Udhaar' },
     { id: 'collections', label: 'Debt Collections', icon: 'price_check' },
     { id: 'products', label: 'Products', icon: 'inventory_2' },
   ];

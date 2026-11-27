@@ -41,6 +41,9 @@ export interface CustomerWithStats extends Customer {
   outstanding_balance: number;
   bills_count: number;
   last_transaction_date?: string | null;
+  has_udhaar_history?: boolean;
+  total_collections?: number;
+  last_udhaar_date?: string | null;
 }
 
 export interface CustomerLedgerEntry {

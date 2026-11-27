@@ -46,13 +46,23 @@ export const CalmBottomNav: React.FC<CalmBottomNavProps> = ({
         </button>
 
         <button
-          onClick={() => onTabChange('khata')}
-          className={`flex flex-col items-center gap-0.5 px-2 py-1 text-[10px] transition ${
-            currentTab === 'khata' ? 'text-cm-badge-critical-text font-bold' : 'text-cm-text-muted'
+          onClick={() => onTabChange('customers')}
+          className={`flex flex-col items-center gap-0.5 px-1.5 py-1 text-[10px] transition ${
+            currentTab === 'customers' ? 'text-cm-text font-bold' : 'text-cm-text-muted'
           }`}
         >
           <span className="material-symbols-outlined text-[19px]">group</span>
-          <span>Khata</span>
+          <span>Customers</span>
+        </button>
+
+        <button
+          onClick={() => onTabChange('khata')}
+          className={`flex flex-col items-center gap-0.5 px-1.5 py-1 text-[10px] transition ${
+            currentTab === 'khata' ? 'text-cm-badge-critical-text font-bold' : 'text-cm-text-muted'
+          }`}
+        >
+          <span className="material-symbols-outlined text-[19px]">menu_book</span>
+          <span>Udhaar</span>
         </button>
 
         <button

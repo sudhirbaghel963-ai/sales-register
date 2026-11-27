@@ -13,7 +13,8 @@ export const CalmSidebar: React.FC<CalmSidebarProps> = ({ currentTab, onTabChang
     { id: 'dashboard', label: 'Overview', icon: 'dashboard' },
     { id: 'pos', label: 'POS Billing', icon: 'point_of_sale', badge: 'F2' },
     { id: 'register', label: 'Sales Register', icon: 'receipt_long' },
-    { id: 'khata', label: 'Customers & Khata', icon: 'group', badge: 'Udhaar' },
+    { id: 'customers', label: 'Customers', icon: 'group' },
+    { id: 'khata', label: 'Udhaar Khata', icon: 'menu_book', badge: 'Udhaar' },
     { id: 'collections', label: 'Debt Collections', icon: 'price_check' },
     { id: 'products', label: 'Products', icon: 'inventory_2' },
   ];
