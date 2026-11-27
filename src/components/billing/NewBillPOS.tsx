@@ -64,10 +64,6 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
   const [products, setProducts] = useState<Product[]>([]);
   const [activeProductRowId, setActiveProductRowId] = useState<string | null>(null);
   const [highlightedSuggestionIndex, setHighlightedSuggestionIndex] = useState<number>(-1);
-  const [isAddingProduct, setIsAddingProduct] = useState(false);
-  const [newProdName, setNewProdName] = useState('');
-  const [newProdUnit, setNewProdUnit] = useState<string>('Piece');
-  const [productLoading, setProductLoading] = useState(false);
   const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Multi-item bill items
@@ -239,7 +235,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
 
   // --- Calculations ---
   const grandTotal = items.reduce((sum, item) => sum + (Number(item.total_price) || 0), 0);
-  const totalItemCount = items.filter((i) => i.product_name.trim()).length;
+  const totalItemCount = items.length;
 
   // --- Inline Customer Creation ---
   const handleCreateCustomerInline = async (e: React.FormEvent) => {
@@ -274,36 +270,6 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
     }
   };
 
-  // --- Inline Product Creation ---
-  const handleCreateProductInline = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newProdName.trim()) return;
-
-    setProductLoading(true);
-    try {
-      const { data, error } = await supabase
-        .from('products')
-        .insert({
-          name: newProdName.trim(),
-          default_unit: newProdUnit,
-        })
-        .select()
-        .single();
-
-      if (error) throw error;
-      if (data) {
-        setProducts((prev) => [...prev, data]);
-        handleAddItem(data);
-        setIsAddingProduct(false);
-        setNewProdName('');
-      }
-    } catch (err: any) {
-      alert(`Could not add product: ${err.message}`);
-    } finally {
-      setProductLoading(false);
-    }
-  };
-
   // --- Submit Bill via rpc_create_bill ---
   const handleSubmitBill = async () => {
     setErrorMessage('');
@@ -314,21 +280,27 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
       return;
     }
 
-    const validItems = items.filter((i) => i.product_name.trim());
-    if (validItems.length === 0) {
-      setErrorMessage('Validation Error: Please add at least one line item with a product name.');
+    if (items.length === 0) {
+      setErrorMessage('Validation Error: Please add at least one product row to the bill.');
       return;
     }
 
-    for (const item of validItems) {
-      const q = Number(item.quantity);
-      const p = Number(item.unit_price);
-      if (isNaN(q) || q <= 0) {
-        setErrorMessage(`Validation Error: Quantity for "${item.product_name}" must be greater than 0.`);
+    for (let idx = 0; idx < items.length; idx++) {
+      const item = items[idx];
+      const rowNum = idx + 1;
+      const name = item.product_name.trim();
+      if (!name) {
+        setErrorMessage(`Validation Error: Product name in row #${rowNum} cannot be blank.`);
         return;
       }
+      const q = Number(item.quantity);
+      if (isNaN(q) || q <= 0) {
+        setErrorMessage(`Validation Error: Quantity for "${name}" (row #${rowNum}) must be greater than 0.`);
+        return;
+      }
+      const p = Number(item.unit_price);
       if (isNaN(p) || p <= 0) {
-        setErrorMessage(`Validation Error: Unit price for "${item.product_name}" must be greater than 0.`);
+        setErrorMessage(`Validation Error: Selling rate for "${name}" (row #${rowNum}) must be greater than 0.`);
         return;
       }
     }
@@ -352,7 +324,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
     }
 
     // 2. Prepare RPC Payload
-    const rpcItemsPayload = validItems.map((item) => ({
+    const rpcItemsPayload = items.map((item) => ({
       product_id: item.product_id || null,
       product_name: item.product_name.trim(),
       unit: item.unit.trim() || 'Piece',
@@ -378,7 +350,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
         const { data: dbProducts } = await supabase.from('products').select('*');
         const existingList = [...(dbProducts || products)];
 
-        for (const item of validItems) {
+        for (const item of items) {
           const cleanName = item.product_name.trim();
           if (!cleanName) continue;
 
@@ -720,68 +692,14 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setIsAddingProduct(true)}
-                  className="px-2.5 py-1 text-xs font-semibold text-primary bg-primary-subtle border border-primary/20 rounded-lg hover:bg-primary/20 transition flex items-center gap-1"
-                >
-                  <span className="material-symbols-outlined text-[15px]">add_box</span>
-                  <span>+ Add Product</span>
-                </button>
-                <button
-                  type="button"
                   onClick={() => handleAddItem()}
-                  className="px-2.5 py-1 text-xs font-semibold text-white bg-primary hover:bg-primary-hover rounded-lg transition flex items-center gap-1"
+                  className="px-3 py-1.5 text-xs font-semibold text-white bg-primary hover:bg-primary-hover active:scale-95 rounded-lg transition flex items-center gap-1.5 shadow-sm"
                 >
-                  <span className="material-symbols-outlined text-[15px]">add</span>
-                  <span>Add Line Row</span>
+                  <span className="material-symbols-outlined text-[16px]">add_circle</span>
+                  <span>+ Add Product</span>
                 </button>
               </div>
             </div>
-
-            {/* Inline Product Master Creation Modal/Drawer */}
-            {isAddingProduct && (
-              <form onSubmit={handleCreateProductInline} className="p-3 rounded-lg bg-light-background border border-border space-y-2">
-                <div className="flex items-center justify-between pb-1">
-                  <span className="text-xs font-bold text-text-primary">+ Add Product to Library</span>
-                  <button
-                    type="button"
-                    onClick={() => setIsAddingProduct(false)}
-                    className="text-[11px] text-text-muted hover:text-text-primary"
-                  >
-                    Cancel
-                  </button>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <input
-                    type="text"
-                    required
-                    placeholder="Product Name (e.g. Copper Wire 2.5mm)"
-                    value={newProdName}
-                    onChange={(e) => setNewProdName(e.target.value)}
-                    className="px-2.5 py-1.5 text-xs bg-white border border-border rounded-lg text-text-primary focus:outline-none focus:border-primary"
-                  />
-                  <select
-                    value={newProdUnit}
-                    onChange={(e) => setNewProdUnit(e.target.value)}
-                    className="px-2.5 py-1.5 text-xs bg-white border border-border rounded-lg text-text-primary focus:outline-none focus:border-primary"
-                  >
-                    {SUPPORTED_UNITS.map((u) => (
-                      <option key={u} value={u}>
-                        {u}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="flex justify-end pt-1">
-                  <button
-                    type="submit"
-                    disabled={productLoading}
-                    className="px-3 py-1.5 bg-primary hover:bg-primary-hover text-white text-xs font-semibold rounded-lg shadow-sm"
-                  >
-                    {productLoading ? 'Adding...' : 'Save Product & Append'}
-                  </button>
-                </div>
-              </form>
-            )}
 
             {/* Line Items Table */}
             <div className="overflow-x-auto min-h-[280px] pb-28">
@@ -955,6 +873,21 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
                   ))}
                 </tbody>
               </table>
+            </div>
+
+            {/* Quick Add Product Row Button */}
+            <div className="flex items-center justify-between pt-3 border-t border-border">
+              <button
+                type="button"
+                onClick={() => handleAddItem()}
+                className="px-3 py-1.5 text-xs font-semibold text-primary bg-primary-subtle border border-primary/20 hover:bg-primary/20 rounded-lg transition flex items-center gap-1.5"
+              >
+                <span className="material-symbols-outlined text-[16px]">add</span>
+                <span>+ Add Product</span>
+              </button>
+              <div className="text-xs text-text-muted">
+                Total Products: <span className="font-bold text-text-primary">{items.length}</span>
+              </div>
             </div>
           </div>
         </div>
