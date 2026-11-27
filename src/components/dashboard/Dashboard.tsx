@@ -58,6 +58,13 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNewBillClick }) => {
     timeZone: 'Asia/Kolkata',
   }).format(new Date());
 
+  const currentDateShort = new Intl.DateTimeFormat('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Asia/Kolkata',
+  }).format(new Date());
+
   const loadDashboardData = useCallback(async () => {
     try {
       setLoading(true);
@@ -345,34 +352,36 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNewBillClick }) => {
   return (
     <div className="space-y-4">
       {/* Calm Page Header with Dynamic Current Date */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-1">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-1">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-lg sm:text-headline-lg font-bold text-cm-text tracking-tight">
+            <h1 className="text-base sm:text-lg lg:text-headline-lg font-bold text-cm-text tracking-tight">
               Sales &amp; Financial Overview
             </h1>
             {loading && (
               <span className="w-3.5 h-3.5 border-2 border-cm-primary border-t-transparent rounded-full animate-spin inline-block" />
             )}
           </div>
-          <p className="text-xs text-cm-text-muted">
+          <p className="text-[11px] sm:text-xs text-cm-text-muted">
             Daily register, cash drawer reconciliation &amp; debtor Khata tracking
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-cm-input bg-cm-surface border border-cm-border text-xs text-cm-text-muted shadow-sm">
-            <span className="material-symbols-outlined text-[15px]">calendar_today</span>
-            <span>{currentDateFormatted}</span>
+        <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto">
+          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-cm-input bg-cm-surface border border-cm-border text-[11px] sm:text-xs text-cm-text-muted shadow-sm shrink-0">
+            <span className="material-symbols-outlined text-[14px] sm:text-[15px]">calendar_today</span>
+            <span className="hidden sm:inline">{currentDateFormatted}</span>
+            <span className="sm:hidden font-mono font-medium">{currentDateShort}</span>
           </div>
 
           <button
             type="button"
             onClick={onNewBillClick}
-            className="h-8 px-3.5 bg-cm-primary hover:bg-cm-primary-hover active:scale-[0.98] text-white text-xs font-semibold rounded-cm-input transition flex items-center gap-1.5 shadow-sm"
+            className="h-7 sm:h-8 px-2.5 sm:px-3.5 bg-cm-primary hover:bg-cm-primary-hover active:scale-[0.98] text-white text-[11px] sm:text-xs font-semibold rounded-cm-input transition flex items-center gap-1 sm:gap-1.5 shadow-sm shrink-0 whitespace-nowrap"
           >
-            <span className="material-symbols-outlined text-[16px]">add</span>
-            <span>New Bill (F2)</span>
+            <span className="material-symbols-outlined text-[15px] sm:text-[16px]">add</span>
+            <span>New Bill</span>
+            <span className="hidden sm:inline font-mono text-[10px] text-zinc-300">(F2)</span>
           </button>
         </div>
       </div>

@@ -1,5 +1,4 @@
 import React from 'react';
-import { useAuth } from '../../context/AuthContext';
 
 interface CalmBottomNavProps {
   currentTab: string;
@@ -12,77 +11,78 @@ export const CalmBottomNav: React.FC<CalmBottomNavProps> = ({
   onTabChange,
   onNewBillClick,
 }) => {
-  const { isAdmin } = useAuth();
-
   return (
-    <nav className="lg:hidden fixed bottom-0 inset-x-0 bg-cm-surface border-t border-cm-border z-40 px-2 py-1 shadow-cm-sheet select-none">
-      <div className="flex items-center justify-around max-w-lg mx-auto">
+    <nav className="lg:hidden fixed bottom-0 inset-x-0 bg-cm-surface/95 backdrop-blur-md border-t border-cm-border z-40 px-1 sm:px-2 pt-1 pb-[max(0.35rem,env(safe-area-inset-bottom))] shadow-cm-sheet select-none">
+      <div className="flex items-center justify-between max-w-lg mx-auto">
         <button
           onClick={() => onTabChange('dashboard')}
-          className={`flex flex-col items-center gap-0.5 px-2 py-1 text-[10px] transition ${
-            currentTab === 'dashboard' ? 'text-cm-text font-bold' : 'text-cm-text-muted'
+          className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 transition ${
+            currentTab === 'dashboard' ? 'text-cm-text font-bold' : 'text-cm-text-muted hover:text-cm-text'
           }`}
         >
           <span className="material-symbols-outlined text-[19px]">dashboard</span>
-          <span>Overview</span>
+          <span className="text-[9px] sm:text-[10px] w-full text-center truncate px-0.5">Overview</span>
         </button>
 
         <button
           onClick={() => onTabChange('register')}
-          className={`flex flex-col items-center gap-0.5 px-2 py-1 text-[10px] transition ${
-            currentTab === 'register' ? 'text-cm-text font-bold' : 'text-cm-text-muted'
+          className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 transition ${
+            currentTab === 'register' ? 'text-cm-text font-bold' : 'text-cm-text-muted hover:text-cm-text'
           }`}
         >
           <span className="material-symbols-outlined text-[19px]">receipt_long</span>
-          <span>Register</span>
+          <span className="text-[9px] sm:text-[10px] w-full text-center truncate px-0.5">Register</span>
         </button>
 
         {/* Center Prominent New Bill Action */}
-        <button
-          onClick={onNewBillClick}
-          className="flex flex-col items-center justify-center -mt-4 w-11 h-11 rounded-full bg-cm-primary hover:bg-cm-primary-hover active:scale-95 text-white shadow-md transition"
-        >
-          <span className="material-symbols-outlined text-[22px]">add</span>
-        </button>
+        <div className="px-1 shrink-0">
+          <button
+            onClick={onNewBillClick}
+            className="-mt-5 w-11 h-11 rounded-full bg-cm-primary hover:bg-cm-primary-hover active:scale-95 text-white shadow-lg ring-4 ring-cm-surface flex items-center justify-center transition"
+            title="Create New Bill (F2)"
+          >
+            <span className="material-symbols-outlined text-[22px]">add</span>
+          </button>
+        </div>
 
         <button
           onClick={() => onTabChange('customers')}
-          className={`flex flex-col items-center gap-0.5 px-1.5 py-1 text-[10px] transition ${
-            currentTab === 'customers' ? 'text-cm-text font-bold' : 'text-cm-text-muted'
+          className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 transition ${
+            currentTab === 'customers' ? 'text-cm-text font-bold' : 'text-cm-text-muted hover:text-cm-text'
           }`}
         >
           <span className="material-symbols-outlined text-[19px]">group</span>
-          <span>Customers</span>
+          <span className="text-[9px] sm:text-[10px] w-full text-center truncate px-0.5">Customers</span>
         </button>
 
         <button
           onClick={() => onTabChange('khata')}
-          className={`flex flex-col items-center gap-0.5 px-1.5 py-1 text-[10px] transition ${
-            currentTab === 'khata' ? 'text-cm-badge-critical-text font-bold' : 'text-cm-text-muted'
+          className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 transition ${
+            currentTab === 'khata' ? 'text-cm-badge-critical-text font-bold' : 'text-cm-text-muted hover:text-cm-text'
           }`}
         >
           <span className="material-symbols-outlined text-[19px]">menu_book</span>
-          <span>Udhaar</span>
+          <span className="text-[9px] sm:text-[10px] w-full text-center truncate px-0.5">Udhaar</span>
         </button>
 
         <button
           onClick={() => onTabChange('products')}
-          className={`flex flex-col items-center gap-0.5 px-2 py-1 text-[10px] transition ${
-            currentTab === 'products' ? 'text-cm-text font-bold' : 'text-cm-text-muted'
+          className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 transition ${
+            currentTab === 'products' ? 'text-cm-text font-bold' : 'text-cm-text-muted hover:text-cm-text'
           }`}
         >
           <span className="material-symbols-outlined text-[19px]">inventory_2</span>
-          <span>Products</span>
+          <span className="text-[9px] sm:text-[10px] w-full text-center truncate px-0.5">Products</span>
         </button>
 
         <button
-          onClick={() => onTabChange(isAdmin ? 'settings' : 'settings')}
-          className={`flex flex-col items-center gap-0.5 px-2 py-1 text-[10px] transition ${
-            currentTab === 'settings' || currentTab === 'users' ? 'text-cm-text font-bold' : 'text-cm-text-muted'
+          onClick={() => onTabChange('settings')}
+          className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 transition ${
+            currentTab === 'settings' || currentTab === 'users' ? 'text-cm-text font-bold' : 'text-cm-text-muted hover:text-cm-text'
           }`}
         >
           <span className="material-symbols-outlined text-[19px]">settings</span>
-          <span>Settings</span>
+          <span className="text-[9px] sm:text-[10px] w-full text-center truncate px-0.5">Settings</span>
         </button>
       </div>
     </nav>

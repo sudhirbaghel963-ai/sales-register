@@ -76,7 +76,7 @@ function MainApp() {
           <CalmSidebar currentTab={currentTab} onTabChange={setCurrentTab} />
         </div>
 
-        <main className="flex-1 p-3 sm:p-5 lg:p-6 max-w-7xl w-full mx-auto pb-16 lg:pb-8">
+        <main className="flex-1 p-2.5 sm:p-5 lg:p-6 max-w-7xl w-full mx-auto pb-24 lg:pb-8 overflow-x-hidden">
           {currentTab === 'dashboard' ? (
             <Dashboard key={refreshTrigger} onNewBillClick={handleNewBillClick} />
           ) : currentTab === 'pos' ? (

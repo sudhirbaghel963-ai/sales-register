@@ -129,17 +129,17 @@ export const CalmBreakdown: React.FC<CalmBreakdownProps> = ({
     <>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4">
         {/* 1. Payment Methods Breakdown */}
-        <div className="lg:col-span-7 bg-cm-surface border border-cm-border rounded-cm-card p-4 sm:p-5 shadow-cm-card flex flex-col justify-between">
+        <div className="lg:col-span-7 bg-cm-surface border border-cm-border rounded-cm-card p-3.5 sm:p-4 lg:p-5 shadow-cm-card flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-1">
               <h3 className="font-semibold text-xs sm:text-sm text-cm-text">
                 Sales by Tender Mode
               </h3>
-              <span className="text-[11px] font-medium text-cm-text-muted bg-cm-surface-subtle px-2 py-0.5 rounded-cm-pill border border-cm-border">
+              <span className="text-[10px] sm:text-[11px] font-medium text-cm-text-muted bg-cm-surface-subtle px-1.5 sm:px-2 py-0.5 rounded-cm-pill border border-cm-border">
                 Single-Mode Rule
               </span>
             </div>
-            <p className="text-xs text-cm-text-muted mb-3">
+            <p className="text-[11px] sm:text-xs text-cm-text-muted mb-2.5 sm:mb-3">
               Today's distribution across tender modes
             </p>
 
@@ -160,16 +160,16 @@ export const CalmBreakdown: React.FC<CalmBreakdownProps> = ({
             </div>
 
             {/* Legend Items */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 sm:gap-2">
               {data.map((item) => (
-                <div key={item.mode} className="p-2 rounded-cm-input bg-cm-surface-subtle border border-cm-divider">
+                <div key={item.mode} className="p-1.5 sm:p-2 rounded-cm-input bg-cm-surface-subtle border border-cm-divider">
                   <div className="flex items-center gap-1.5 mb-0.5">
                     <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: item.color }}></span>
-                    <span className="text-[11px] text-cm-text-muted truncate">{item.label}</span>
+                    <span className="text-[10px] sm:text-[11px] text-cm-text-muted truncate">{item.label}</span>
                   </div>
-                  <div className="font-mono text-xs font-bold text-cm-text">
+                  <div className="font-mono text-xs font-bold text-cm-text truncate">
                     ₹{item.amount.toLocaleString('en-IN')}
-                    <span className="text-[10px] text-cm-text-disabled font-sans font-normal ml-1">
+                    <span className="text-[9px] sm:text-[10px] text-cm-text-disabled font-sans font-normal ml-1">
                       ({item.percentage}%)
                     </span>
                   </div>
@@ -178,14 +178,14 @@ export const CalmBreakdown: React.FC<CalmBreakdownProps> = ({
             </div>
           </div>
 
-          <div className="pt-2.5 mt-3 border-t border-cm-divider text-[11px] text-cm-text-muted flex justify-between">
+          <div className="pt-2 sm:pt-2.5 mt-2.5 sm:mt-3 border-t border-cm-divider text-[10px] sm:text-[11px] text-cm-text-muted flex justify-between">
             <span>Policy: Exactly 1 mode per transaction</span>
             <span className="text-cm-text font-medium">No split tender</span>
           </div>
         </div>
 
         {/* 2. Rapid Debt Collection Module */}
-        <div className="lg:col-span-5 bg-cm-surface border border-cm-border rounded-cm-card p-4 sm:p-5 shadow-cm-card flex flex-col justify-between">
+        <div className="lg:col-span-5 bg-cm-surface border border-cm-border rounded-cm-card p-3.5 sm:p-4 lg:p-5 shadow-cm-card flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-1">
               <h3 className="font-semibold text-xs sm:text-sm text-cm-text flex items-center gap-1.5">
