@@ -17,9 +17,11 @@ export const CalmTopBar: React.FC<CalmTopBarProps> = ({ onNewBillClick }) => {
         {/* Brand & Store Status */}
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-cm-input bg-cm-primary text-white flex items-center justify-center font-bold text-xs">
-              <span className="material-symbols-outlined text-[16px]">storefront</span>
-            </div>
+            <img
+              src="/logo.png"
+              alt="Logo"
+              className="w-7 h-7 rounded-cm-input object-cover shadow-cm-subtle shrink-0 border border-cm-border"
+            />
             <div>
               <div className="text-xs font-semibold text-cm-text leading-tight flex items-center gap-1.5">
                 Apex Trading Co.

@@ -17,9 +17,11 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({ onNewBillClick }) 
         {/* Left: Shopify-Style Store Switcher */}
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-polaris-nav-hover transition cursor-pointer">
-            <div className="w-6 h-6 rounded bg-polaris-emerald text-white flex items-center justify-center font-bold text-xs shadow-sm">
-              <span className="material-symbols-outlined text-[15px]">storefront</span>
-            </div>
+            <img
+              src="/logo.png"
+              alt="Apex Trading Co."
+              className="w-6 h-6 rounded object-cover shadow-sm border border-polaris-nav-border"
+            />
             <div className="hidden sm:block text-left">
               <div className="text-xs font-semibold tracking-tight leading-tight flex items-center gap-1">
                 Apex Trading Co.

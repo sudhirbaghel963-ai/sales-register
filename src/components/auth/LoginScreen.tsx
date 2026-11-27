@@ -31,9 +31,11 @@ export const LoginScreen: React.FC = () => {
       <div className="max-w-[360px] w-full bg-cm-surface border border-cm-border rounded-cm-card p-6 shadow-cm-card space-y-4">
         {/* Brand Header */}
         <div className="text-center space-y-1">
-          <div className="w-9 h-9 rounded-cm-input bg-cm-primary text-white mx-auto flex items-center justify-center font-bold text-base shadow-sm">
-            <span className="material-symbols-outlined text-[20px]">storefront</span>
-          </div>
+          <img
+            src="/logo.png"
+            alt="Apex Trading Co. Logo"
+            className="w-14 h-14 rounded-2xl object-cover mx-auto shadow-md border border-cm-border mb-2"
+          />
           <h1 className="text-base font-bold tracking-tight text-cm-text">
             Apex Trading Co.
           </h1>

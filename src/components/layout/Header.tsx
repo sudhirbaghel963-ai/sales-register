@@ -53,9 +53,11 @@ export const Header: React.FC<HeaderProps> = ({ onNewBillClick }) => {
       {/* Mobile Header */}
       <header className="lg:hidden h-14 px-4 bg-light-surface border-b border-border flex items-center justify-between sticky top-0 z-30 shadow-[0_1px_2px_0_rgba(15,23,42,0.03)]">
         <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg bg-primary text-on-primary flex items-center justify-center font-bold text-xs shadow-sm">
-            <span className="material-symbols-outlined text-[16px]">account_balance_wallet</span>
-          </div>
+          <img
+            src="/logo.png"
+            alt="Apex Trading Co."
+            className="w-7 h-7 rounded-lg object-cover shadow-sm border border-border"
+          />
           <div>
             <span className="font-semibold text-text-primary text-xs leading-none block">
               Apex Trading Co.

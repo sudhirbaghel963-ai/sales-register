@@ -29,9 +29,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onTabChange }) => 
         {/* Branding Header */}
         <div className="h-16 px-5 border-b border-border flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-primary text-on-primary flex items-center justify-center font-bold text-sm shadow-sm">
-              <span className="material-symbols-outlined text-lg">account_balance_wallet</span>
-            </div>
+            <img
+              src="/logo.png"
+              alt="Apex Trading Co."
+              className="w-8 h-8 rounded-lg object-cover shadow-sm border border-border"
+            />
             <div>
               <span className="font-headline font-semibold text-text-primary text-sm leading-tight block">
                 Apex Trading Co.

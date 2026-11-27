@@ -147,8 +147,8 @@ export const ShopSettingsScreen: React.FC = () => {
       {/* 1. Header Toolbar */}
       <div className="bg-white p-4 rounded-xl border border-border shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-2xl text-primary">storefront</span>
+          <div className="flex items-center gap-2.5">
+            <img src="/logo.png" alt="Shop Logo" className="w-8 h-8 rounded-lg object-cover shadow-xs border border-border" />
             <h1 className="text-lg font-bold text-text-primary tracking-tight">
               Shop Information &amp; Thermal Receipts
             </h1>
@@ -208,6 +208,21 @@ export const ShopSettingsScreen: React.FC = () => {
                 <p className="text-[11px] text-text-muted">
                   These details appear prominently at the top of every generated thermal bill &amp; collection receipt
                 </p>
+              </div>
+
+              {/* Logo Preview */}
+              <div className="flex items-center gap-3 p-3 bg-light-background rounded-lg border border-border">
+                <img
+                  src="/logo.png"
+                  alt="Store Logo"
+                  className="w-12 h-12 rounded-xl object-cover shadow-sm border border-border shrink-0"
+                />
+                <div>
+                  <div className="text-xs font-bold text-text-primary">Official Store Logo</div>
+                  <div className="text-[11px] text-text-muted">
+                    Applied system-wide across POS TopBar, Navigation, Login, PWA icons, and Receipts.
+                  </div>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
