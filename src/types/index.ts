@@ -136,6 +136,7 @@ export interface KPIStats {
   today_udhaar_collections: number;
   total_outstanding_udhaar: number;
   debtor_customers_count: number;
+  recovered_accounts_count?: number;
 }
 
 export interface PaymentBreakdown {

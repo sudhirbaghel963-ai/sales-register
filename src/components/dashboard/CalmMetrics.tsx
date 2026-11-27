@@ -6,6 +6,13 @@ interface CalmMetricsProps {
 }
 
 export const CalmMetrics: React.FC<CalmMetricsProps> = ({ stats }) => {
+  const recoveredAccounts = stats.recovered_accounts_count ?? 0;
+  const recoveredText = recoveredAccounts === 1 ? '1 Account' : `${recoveredAccounts} Accounts`;
+  const inflowRateText =
+    stats.today_gross_sales > 0
+      ? `${Math.min(100, Math.round((stats.today_cash_inflow / stats.today_gross_sales) * 100))}% Realized`
+      : '0% Realized';
+
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
       {/* 1. Today's Gross Sales */}
@@ -13,7 +20,7 @@ export const CalmMetrics: React.FC<CalmMetricsProps> = ({ stats }) => {
         <div className="flex items-center justify-between text-xs text-cm-text-muted mb-1.5 font-medium">
           <span>Total Sales</span>
           <span className="text-[11px] font-semibold text-cm-badge-paid-text bg-cm-badge-paid-bg px-2 py-0.5 rounded-cm-pill">
-            +14%
+            Today
           </span>
         </div>
         <div className="text-2xl sm:text-[26px] font-extrabold text-cm-text tracking-tight font-sans tabular-numbers">
@@ -38,7 +45,7 @@ export const CalmMetrics: React.FC<CalmMetricsProps> = ({ stats }) => {
         </div>
         <div className="mt-2.5 text-xs text-cm-text-muted flex items-center justify-between border-t border-cm-divider pt-2">
           <span>Inflow Rate:</span>
-          <span className="font-bold text-cm-badge-paid-text text-sm tabular-numbers">100% Realized</span>
+          <span className="font-bold text-cm-badge-paid-text text-sm tabular-numbers">{inflowRateText}</span>
         </div>
       </div>
 
@@ -55,7 +62,7 @@ export const CalmMetrics: React.FC<CalmMetricsProps> = ({ stats }) => {
         </div>
         <div className="mt-2.5 text-xs text-cm-text-muted flex items-center justify-between border-t border-cm-divider pt-2">
           <span>Recovered Today:</span>
-          <span className="font-bold text-cm-text text-sm tabular-numbers">4 Accounts</span>
+          <span className="font-bold text-cm-text text-sm tabular-numbers">{recoveredText}</span>
         </div>
       </div>
 
