@@ -112,6 +112,7 @@ export interface PersistedBillResult {
   payment_mode: PaymentMode;
   notes?: string | null;
   created_at: string;
+  whatsapp_number?: string | null;
   items: {
     product_name: string;
     unit: string;
@@ -178,6 +179,7 @@ export interface BillWithDetails {
   cancelled_at?: string | null;
   cancellation_reason?: string | null;
   notes?: string | null;
+  whatsapp_number?: string | null;
   created_at: string;
   updated_at: string;
   customer?: {

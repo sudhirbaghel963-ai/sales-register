@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase';
 import { ThermalReceipt } from './ThermalReceipt';
 import { SUPPORTED_UNITS } from '../../types';
 import type { Customer, Product, BillItemInput, PaymentMode, PersistedBillResult, ShopSettings } from '../../types';
+import { validateIndianPhone, encodeBillNotes } from '../../utils/billShareUtils';
 
 interface NewBillPOSProps {
   onBillCreated?: (billNumber: string) => void;
@@ -59,6 +60,17 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
   const [newCustPhone, setNewCustPhone] = useState('');
   const [newCustAddress, setNewCustAddress] = useState('');
   const [customerLoading, setCustomerLoading] = useState(false);
+  const [whatsappNumber, setWhatsappNumber] = useState('');
+  const [updateCustomerPhone, setUpdateCustomerPhone] = useState(false);
+
+  // Auto-fill WhatsApp number when selecting an existing customer with a saved phone
+  useEffect(() => {
+    if (selectedCustomer?.phone) {
+      const parsed = validateIndianPhone(selectedCustomer.phone);
+      setWhatsappNumber(parsed.isValid ? parsed.cleanPhone : selectedCustomer.phone.replace(/\D/g, '').slice(-10));
+      setUpdateCustomerPhone(false);
+    }
+  }, [selectedCustomer]);
 
   // --- Product & Line Items State ---
   const [products, setProducts] = useState<Product[]>([]);
@@ -323,6 +335,17 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
       return;
     }
 
+    // Optional WhatsApp Number Validation
+    let cleanWA: string | null = null;
+    if (whatsappNumber.trim()) {
+      const waValidation = validateIndianPhone(whatsappNumber.trim());
+      if (!waValidation.isValid) {
+        setErrorMessage(`Validation Error: ${waValidation.error} (Or leave WhatsApp field blank).`);
+        return;
+      }
+      cleanWA = waValidation.cleanPhone;
+    }
+
     // 2. Prepare RPC Payload
     const rpcItemsPayload = items.map((item) => ({
       product_id: item.product_id || null,
@@ -334,16 +357,27 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
 
     setIsSubmitting(true);
     try {
+      const notesPayload = encodeBillNotes(notes, cleanWA);
+
       // Execute the approved atomic stored procedure
       const { data: newBillId, error: rpcError } = await supabase.rpc('rpc_create_bill', {
         p_bill_date: billDate,
         p_customer_id: selectedCustomer?.id || null,
         p_payment_mode: paymentMode,
-        p_notes: notes.trim() || null,
+        p_notes: notesPayload,
         p_items: rpcItemsPayload,
       });
 
       if (rpcError) throw rpcError;
+
+      // Optionally update selected customer's profile phone number if confirmed
+      if (updateCustomerPhone && selectedCustomer && cleanWA) {
+        try {
+          await supabase.from('customers').update({ phone: cleanWA }).eq('id', selectedCustomer.id);
+        } catch (phoneUpdateErr) {
+          console.warn('Customer phone update notice:', phoneUpdateErr);
+        }
+      }
 
       // 2. Automatically save any new products from the bill into the products library
       try {
@@ -401,6 +435,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
         payment_mode: billRecord.payment_mode,
         notes: billRecord.notes,
         created_at: billRecord.created_at,
+        whatsapp_number: cleanWA,
         items: billRecord.bill_items.map((i: any) => ({
           product_name: i.product_name,
           unit: i.unit,
@@ -423,6 +458,8 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
   const handleResetForNextBill = () => {
     setSavedBill(null);
     setSelectedCustomer(null);
+    setWhatsappNumber('');
+    setUpdateCustomerPhone(false);
     setPaymentMode('cash');
     setNotes('');
     setErrorMessage('');
@@ -676,6 +713,68 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
                 )}
               </div>
             )}
+
+            {/* Optional WhatsApp Number Field */}
+            <div className="mt-3 pt-3 border-t border-border-subtle">
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-[11px] font-semibold text-text-primary flex items-center gap-1.5">
+                  <span className="material-symbols-outlined text-[15px] text-emerald-600">chat</span>
+                  <span>WhatsApp Number (Optional)</span>
+                </label>
+                {selectedCustomer?.phone && (
+                  <span className="text-[10px] text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                    Auto-filled from customer
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center rounded-lg border border-border bg-light-background focus-within:bg-white focus-within:border-primary focus-within:ring-1 focus-within:ring-primary transition overflow-hidden">
+                <div className="px-2.5 py-2 bg-zinc-100 border-r border-border text-xs font-semibold text-zinc-600 flex items-center gap-1 select-none">
+                  <span>🇮🇳</span>
+                  <span>+91</span>
+                </div>
+                <input
+                  type="tel"
+                  maxLength={10}
+                  value={whatsappNumber}
+                  onChange={(e) => {
+                    const clean = e.target.value.replace(/\D/g, '');
+                    setWhatsappNumber(clean);
+                  }}
+                  placeholder="Enter 10-digit mobile number for WhatsApp invoice..."
+                  className="w-full px-3 py-2 text-xs bg-transparent text-text-primary focus:outline-none font-mono"
+                />
+                {whatsappNumber && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWhatsappNumber('');
+                      setUpdateCustomerPhone(false);
+                    }}
+                    className="p-1.5 text-text-muted hover:text-text-primary mr-1"
+                    title="Clear number"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">close</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Optional Prompt to update existing customer contact */}
+              {selectedCustomer && whatsappNumber && whatsappNumber !== selectedCustomer.phone?.replace(/\D/g, '').slice(-10) && (
+                <div className="mt-2 flex items-center gap-2 text-[11px] text-text-secondary bg-zinc-50 p-2 rounded-lg border border-zinc-200">
+                  <input
+                    type="checkbox"
+                    id="updateCustPhone"
+                    checked={updateCustomerPhone}
+                    onChange={(e) => setUpdateCustomerPhone(e.target.checked)}
+                    className="rounded border-border text-primary focus:ring-primary cursor-pointer"
+                  />
+                  <label htmlFor="updateCustPhone" className="cursor-pointer select-none">
+                    Update {selectedCustomer.name}'s saved profile phone to <strong>+91 {whatsappNumber}</strong>
+                  </label>
+                </div>
+              )}
+            </div>
           </div>
 
           {/* 2. Items Section */}

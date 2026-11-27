@@ -316,6 +316,14 @@ export const BillDetailModal: React.FC<BillDetailModalProps> = ({
                 <span className="material-symbols-outlined text-[16px]">receipt</span>
                 <span>Print 80mm Receipt</span>
               </button>
+              <button
+                type="button"
+                onClick={() => setShowThermalReceipt(true)}
+                className="py-2 px-3 bg-[#25D366] hover:bg-[#20bd5a] text-white text-xs font-semibold rounded-lg shadow-xs flex items-center gap-1.5 transition"
+              >
+                <span>📱</span>
+                <span>WhatsApp / PDF</span>
+              </button>
             </div>
 
             <div className="flex items-center gap-2">
