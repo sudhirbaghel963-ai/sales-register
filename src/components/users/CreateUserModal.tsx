@@ -64,19 +64,22 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
     try {
       setIsSubmitting(true);
 
-      // Secure Administrative Provisioning via rpc_admin_create_user
+      // Secure Administrative Provisioning via Edge Function utilizing official GoTrue Admin API
       // No service-role key is ever exposed to the client.
-      const { data: newUserId, error: rpcErr } = await supabase.rpc('rpc_admin_create_user', {
-        p_username: cleanUsername,
-        p_full_name: cleanFullName,
-        p_password: password,
-        p_role: role,
+      const { data, error: fnErr } = await supabase.functions.invoke('admin-create-user', {
+        body: {
+          username: cleanUsername,
+          full_name: cleanFullName,
+          password: password,
+        },
       });
 
-      if (rpcErr) throw rpcErr;
+      if (fnErr) {
+        throw new Error(fnErr.message || 'Failed to contact provisioning service.');
+      }
 
-      if (!newUserId) {
-        throw new Error('User creation returned an empty user ID.');
+      if (data && data.error) {
+        throw new Error(data.error);
       }
 
       onSuccess();

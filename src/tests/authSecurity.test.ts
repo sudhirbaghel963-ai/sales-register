@@ -1,4 +1,4 @@
-import { userIdToEmail, emailToUserId } from '../lib/authUtils';
+import { userIdToEmail, emailToUserId } from '../lib/authUtils.ts';
 
 export function runAuthUnitTests(): { total: number; passed: number; failed: number } {
   console.log('--- Running Phase 2 Auth & Security Unit Tests ---');
@@ -17,8 +17,8 @@ export function runAuthUnitTests(): { total: number; passed: number; failed: num
 
   // 1. User ID normalization to synthetic domain
   assert(
-    userIdToEmail('admin') === 'admin@business.local',
-    'Maps "admin" to "admin@business.local"'
+    userIdToEmail('admin') === 'sudhirbaghel963@gmail.com',
+    'Maps "admin" to "sudhirbaghel963@gmail.com"'
   );
   assert(
     userIdToEmail('Partner_Rahul ') === 'partner_rahul@business.local',
@@ -45,3 +45,5 @@ export function runAuthUnitTests(): { total: number; passed: number; failed: num
   console.log(`--- Test Results: ${passed} Passed, ${failed} Failed ---`);
   return { total: passed + failed, passed, failed };
 }
+
+runAuthUnitTests();

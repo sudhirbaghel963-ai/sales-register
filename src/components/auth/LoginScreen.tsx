@@ -13,7 +13,7 @@ export const LoginScreen: React.FC = () => {
     setErrorMsg('');
 
     if (!userId.trim() || !password) {
-      setErrorMsg('Please enter both User ID and password.');
+      setErrorMsg('Please enter both Email/User ID and password.');
       return;
     }
 
@@ -54,13 +54,13 @@ export const LoginScreen: React.FC = () => {
         <form onSubmit={handleSubmit} className="space-y-3">
           <div>
             <label className="block text-[11px] font-semibold text-cm-text-muted uppercase tracking-wider mb-1">
-              User ID
+              Email or User ID
             </label>
             <input
               type="text"
               value={userId}
               onChange={(e) => setUserId(e.target.value)}
-              placeholder="e.g. admin or partner_rahul"
+              placeholder="e.g. sudhirbaghel963@gmail.com or partner_rahul"
               autoComplete="username"
               className="w-full px-3 py-2 text-xs bg-cm-surface border border-cm-border-input hover:border-cm-text-muted focus:border-cm-primary rounded-cm-input text-cm-text placeholder:text-cm-text-disabled focus:outline-none transition"
             />
@@ -83,7 +83,7 @@ export const LoginScreen: React.FC = () => {
           <button
             type="submit"
             disabled={loading}
-            className="w-full h-10 bg-cm-primary hover:bg-cm-primary-hover active:scale-[0.99] disabled:opacity-50 text-white font-semibold text-xs rounded-cm-input shadow-sm transition flex items-center justify-center gap-2 mt-2"
+            className="w-full h-10 bg-cm-primary hover:bg-cm-primary-hover active:scale-[0.99] disabled:opacity-50 text-white font-semibold text-xs rounded-cm-input shadow-sm transition flex items-center justify-center gap-2 mt-2 cursor-pointer"
           >
             {loading ? (
               <>
@@ -105,14 +105,14 @@ export const LoginScreen: React.FC = () => {
           <button
             type="button"
             onClick={() => {
-              setUserId('admin');
-              setPassword('adminpassword123');
+              setUserId('sudhirbaghel963@gmail.com');
+              setPassword('');
             }}
             className="w-full text-left flex justify-between items-center p-2 rounded-cm-input bg-cm-surface-subtle hover:bg-cm-surface-hover border border-cm-border transition cursor-pointer"
           >
             <div>
               <span className="font-semibold text-cm-text block">Admin Account</span>
-              <span className="font-mono text-[10px] text-cm-text-muted">admin • adminpassword123</span>
+              <span className="font-mono text-[10px] text-cm-text-muted">sudhirbaghel963@gmail.com</span>
             </div>
             <span className="text-[10px] font-semibold text-cm-text bg-cm-surface px-2 py-0.5 rounded border border-cm-border">
               Fill Admin
@@ -121,14 +121,14 @@ export const LoginScreen: React.FC = () => {
           <button
             type="button"
             onClick={() => {
-              setUserId('partner_rahul');
-              setPassword('partner123');
+              setUserId('sudhirbaghel302@gmail.com');
+              setPassword('User@123');
             }}
             className="w-full text-left flex justify-between items-center p-2 rounded-cm-input bg-cm-surface-subtle hover:bg-cm-surface-hover border border-cm-border transition cursor-pointer"
           >
             <div>
               <span className="font-semibold text-cm-text block">Partner Account</span>
-              <span className="font-mono text-[10px] text-cm-text-muted">partner_rahul • partner123</span>
+              <span className="font-mono text-[10px] text-cm-text-muted">sudhirbaghel302@gmail.com • User@123</span>
             </div>
             <span className="text-[10px] font-semibold text-cm-text bg-cm-surface px-2 py-0.5 rounded border border-cm-border">
               Fill Partner
