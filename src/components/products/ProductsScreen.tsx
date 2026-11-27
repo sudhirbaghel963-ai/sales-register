@@ -25,13 +25,13 @@ export const ProductsScreen: React.FC = () => {
       const { data, error: err } = await supabase
         .from('products')
         .select('*')
-        .order('name', { ascending: true });
+        .order('created_at', { ascending: false });
 
       if (err) throw err;
       setProducts(data || []);
     } catch (err: any) {
       console.error('Failed to load products:', err);
-      setError(err.message || 'Failed to load products master.');
+      setError(err.message || 'Failed to load products.');
     } finally {
       setLoading(false);
     }
@@ -41,15 +41,29 @@ export const ProductsScreen: React.FC = () => {
     loadProducts();
   }, [loadProducts]);
 
-  // Filter and sort products
+  // Format Date Added helper
+  const formatDateAdded = (dateStr?: string) => {
+    if (!dateStr) return '—';
+    try {
+      return new Intl.DateTimeFormat('en-IN', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'Asia/Kolkata',
+      }).format(new Date(dateStr));
+    } catch {
+      return '—';
+    }
+  };
+
+  // Filter products by search query
   const filteredProducts = useMemo(() => {
+    if (!searchQuery.trim()) return products;
+    const q = searchQuery.toLowerCase().trim();
     return products.filter((p) => {
-      if (!searchQuery.trim()) return true;
-      const q = searchQuery.toLowerCase().trim();
       return (
         p.name.toLowerCase().includes(q) ||
-        p.default_unit?.toLowerCase().includes(q) ||
-        p.barcode?.toLowerCase().includes(q)
+        (p.default_unit && p.default_unit.toLowerCase().includes(q))
       );
     });
   }, [products, searchQuery]);
@@ -72,23 +86,24 @@ export const ProductsScreen: React.FC = () => {
           <div className="flex items-center gap-2">
             <span className="material-symbols-outlined text-2xl text-primary">inventory_2</span>
             <h1 className="text-lg font-bold text-text-primary tracking-tight">
-              Products Master Catalog
+              Products
             </h1>
             <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 border border-zinc-200">
               {products.length} Products
             </span>
           </div>
           <p className="text-xs text-text-muted mt-0.5">
-            Manage descriptive item names, default measurement units, and barcodes for instant POS auto-complete
+            Product library automatically saved from previous sales bills
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <button
+            type="button"
             onClick={loadProducts}
             disabled={loading}
             className="p-2 text-text-muted hover:text-text-primary hover:bg-zinc-100 rounded-lg border border-border transition flex items-center justify-center"
-            title="Refresh product list"
+            title="Refresh products list"
           >
             <span className={`material-symbols-outlined text-[18px] ${loading ? 'animate-spin' : ''}`}>
               refresh
@@ -96,13 +111,14 @@ export const ProductsScreen: React.FC = () => {
           </button>
 
           <button
+            type="button"
             onClick={() => {
               setProductToEdit(null);
               setIsModalOpen(true);
             }}
             className="py-2 px-3.5 bg-primary hover:bg-primary-hover active:scale-95 text-white text-xs font-bold rounded-lg shadow-xs flex items-center gap-1.5 transition"
           >
-            <span className="material-symbols-outlined text-[18px]">add_box</span>
+            <span className="material-symbols-outlined text-[18px]">add</span>
             <span>Add Product</span>
           </button>
         </div>
@@ -118,11 +134,12 @@ export const ProductsScreen: React.FC = () => {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search products by name, unit, or barcode..."
+            placeholder="Search products by name or unit..."
             className="w-full pl-9 pr-3 py-2 text-xs border border-border rounded-lg bg-light-background focus:bg-white focus:ring-1 focus:ring-primary focus:border-primary transition"
           />
           {searchQuery && (
             <button
+              type="button"
               onClick={() => setSearchQuery('')}
               className="absolute right-2.5 top-2.5 text-text-muted hover:text-text-primary"
             >
@@ -132,8 +149,8 @@ export const ProductsScreen: React.FC = () => {
         </div>
 
         <div className="text-xs text-text-muted self-end sm:self-auto shrink-0 flex items-center gap-1">
-          <span className="material-symbols-outlined text-[16px] text-primary">info</span>
-          <span>Zero stock locks: Rate &amp; Qty entered manually per bill</span>
+          <span className="material-symbols-outlined text-[16px] text-primary">auto_awesome</span>
+          <span>Auto-cataloged from sales register</span>
         </div>
       </div>
 
@@ -144,7 +161,7 @@ export const ProductsScreen: React.FC = () => {
             <span className="material-symbols-outlined text-[18px]">error</span>
             <span>{error}</span>
           </div>
-          <button onClick={loadProducts} className="underline font-bold hover:text-red-900">
+          <button type="button" onClick={loadProducts} className="underline font-bold hover:text-red-900">
             Retry
           </button>
         </div>
@@ -155,7 +172,7 @@ export const ProductsScreen: React.FC = () => {
         {loading ? (
           <div className="py-16 text-center space-y-2">
             <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto"></div>
-            <p className="text-xs text-text-muted">Loading product catalog...</p>
+            <p className="text-xs text-text-muted">Loading product library...</p>
           </div>
         ) : paginatedProducts.length === 0 ? (
           <div className="py-16 text-center space-y-2">
@@ -163,11 +180,12 @@ export const ProductsScreen: React.FC = () => {
             <h3 className="text-sm font-bold text-text-primary">No products found</h3>
             <p className="text-xs text-text-muted max-w-xs mx-auto">
               {searchQuery
-                ? 'No product matched your search query. Try clearing the filter.'
-                : 'No products added yet. Click Add Product to build your catalog.'}
+                ? 'No products matched your search. Try a different keyword.'
+                : 'No products in library yet. Products will be automatically saved here as you create sales bills.'}
             </p>
             {searchQuery && (
               <button
+                type="button"
                 onClick={() => setSearchQuery('')}
                 className="mt-2 px-3 py-1.5 text-xs font-semibold text-primary bg-primary/10 hover:bg-primary/20 rounded-lg transition"
               >
@@ -183,8 +201,8 @@ export const ProductsScreen: React.FC = () => {
                 <thead>
                   <tr className="bg-light-background border-b border-border text-[11px] text-text-muted font-bold tracking-wider uppercase">
                     <th className="py-3 px-4">Product Name</th>
-                    <th className="py-3 px-4">Measurement Unit</th>
-                    <th className="py-3 px-4">Barcode / SKU</th>
+                    <th className="py-3 px-4">Unit</th>
+                    <th className="py-3 px-4">Date Added</th>
                     <th className="py-3 px-4 text-center">Actions</th>
                   </tr>
                 </thead>
@@ -196,14 +214,15 @@ export const ProductsScreen: React.FC = () => {
                       </td>
                       <td className="py-3 px-4">
                         <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-zinc-100 text-zinc-700 border border-zinc-200">
-                          {p.default_unit}
+                          {p.default_unit || 'Piece'}
                         </span>
                       </td>
-                      <td className="py-3 px-4 font-mono text-[11px] text-text-muted">
-                        {p.barcode || <span className="text-zinc-400 italic">—</span>}
+                      <td className="py-3 px-4 text-text-muted font-mono text-[11px]">
+                        {formatDateAdded(p.created_at)}
                       </td>
                       <td className="py-3 px-4 text-center">
                         <button
+                          type="button"
                           onClick={() => {
                             setProductToEdit(p);
                             setIsModalOpen(true);
@@ -229,17 +248,16 @@ export const ProductsScreen: React.FC = () => {
                     <div className="font-bold text-sm text-text-primary">{p.name}</div>
                     <div className="flex items-center gap-2">
                       <span className="text-[10px] font-semibold px-2 py-0.5 bg-zinc-100 text-zinc-700 rounded-full border border-zinc-200">
-                        {p.default_unit}
+                        {p.default_unit || 'Piece'}
                       </span>
-                      {p.barcode && (
-                        <span className="text-[11px] font-mono text-text-muted">
-                          #{p.barcode}
-                        </span>
-                      )}
+                      <span className="text-[11px] text-text-muted">
+                        Added: {formatDateAdded(p.created_at)}
+                      </span>
                     </div>
                   </div>
 
                   <button
+                    type="button"
                     onClick={() => {
                       setProductToEdit(p);
                       setIsModalOpen(true);
@@ -264,6 +282,7 @@ export const ProductsScreen: React.FC = () => {
 
                 <div className="flex items-center gap-1">
                   <button
+                    type="button"
                     onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
                     disabled={currentPage === 1}
                     className="p-1 px-2.5 bg-white border border-border rounded text-text-primary disabled:opacity-40 hover:bg-zinc-50 transition"
@@ -274,6 +293,7 @@ export const ProductsScreen: React.FC = () => {
                     {currentPage} / {totalPages}
                   </span>
                   <button
+                    type="button"
                     onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
                     disabled={currentPage === totalPages}
                     className="p-1 px-2.5 bg-white border border-border rounded text-text-primary disabled:opacity-40 hover:bg-zinc-50 transition"

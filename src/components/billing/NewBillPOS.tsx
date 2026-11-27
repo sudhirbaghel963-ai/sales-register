@@ -41,6 +41,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
 
   // --- Product & Line Items State ---
   const [products, setProducts] = useState<Product[]>([]);
+  const [activeProductRowId, setActiveProductRowId] = useState<string | null>(null);
   const [isAddingProduct, setIsAddingProduct] = useState(false);
   const [newProdName, setNewProdName] = useState('');
   const [newProdUnit, setNewProdUnit] = useState<string>('Piece');
@@ -67,6 +68,18 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
     loadCustomers();
     loadProducts();
     loadShopSettings();
+  }, []);
+
+  // Close product suggestions dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      if (!target.closest('.product-suggestion-container')) {
+        setActiveProductRowId(null);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
   const loadCustomers = async () => {
@@ -124,6 +137,26 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
       total_price: 0,
     };
     setItems((prev) => [...prev, newItem]);
+  };
+
+  const handleSelectProductSuggestion = (itemId: string, product: Product) => {
+    setItems((prev) =>
+      prev.map((i) => {
+        if (i.id === itemId) {
+          const q = Number(i.quantity) || 1;
+          const p = Number(i.unit_price) || 0;
+          return {
+            ...i,
+            product_id: product.id,
+            product_name: product.name,
+            unit: product.default_unit || i.unit || 'Piece',
+            total_price: Math.round(q * p * 100) / 100,
+          };
+        }
+        return i;
+      })
+    );
+    setActiveProductRowId(null);
   };
 
   const handleRemoveItem = (id: string) => {
@@ -279,6 +312,40 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
       });
 
       if (rpcError) throw rpcError;
+
+      // Auto-save any new products to the products library
+      try {
+        const freshProductsRes = await supabase.from('products').select('*');
+        const currentProductsList = [...(freshProductsRes.data || products)];
+
+        for (const item of validItems) {
+          const cleanName = item.product_name.trim();
+          if (!cleanName) continue;
+
+          const exists = currentProductsList.some(
+            (p) => p.name.trim().toLowerCase() === cleanName.toLowerCase()
+          );
+
+          if (!exists) {
+            const { data: newProd, error: prodErr } = await supabase
+              .from('products')
+              .insert({
+                name: cleanName,
+                default_unit: item.unit.trim() || 'Piece',
+                is_active: true,
+              })
+              .select()
+              .maybeSingle();
+
+            if (!prodErr && newProd) {
+              currentProductsList.push(newProd);
+            }
+          }
+        }
+        setProducts(currentProductsList);
+      } catch (prodSaveErr) {
+        console.warn('Auto-save products library notice:', prodSaveErr);
+      }
 
       // 3. Fetch generated bill number for receipt
       const { data: billRecord, error: fetchErr } = await supabase
@@ -595,7 +662,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
                   className="px-2.5 py-1 text-xs font-semibold text-primary bg-primary-subtle border border-primary/20 rounded-lg hover:bg-primary/20 transition flex items-center gap-1"
                 >
                   <span className="material-symbols-outlined text-[15px]">add_box</span>
-                  <span>+ Master Product</span>
+                  <span>+ Add Product</span>
                 </button>
                 <button
                   type="button"
@@ -612,7 +679,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
             {isAddingProduct && (
               <form onSubmit={handleCreateProductInline} className="p-3 rounded-lg bg-light-background border border-border space-y-2">
                 <div className="flex items-center justify-between pb-1">
-                  <span className="text-xs font-bold text-text-primary">+ Add Product to Master Catalog</span>
+                  <span className="text-xs font-bold text-text-primary">+ Add Product to Library</span>
                   <button
                     type="button"
                     onClick={() => setIsAddingProduct(false)}
@@ -674,15 +741,48 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
                       <td className="py-2 px-2.5 font-mono text-text-muted font-medium">
                         {idx + 1}
                       </td>
-                      <td className="py-2 px-2.5">
+                      <td className="py-2 px-2.5 min-w-[200px] relative product-suggestion-container">
                         <input
                           type="text"
                           required
                           placeholder="Type product name or select..."
                           value={item.product_name}
-                          onChange={(e) => handleItemChange(item.id, 'product_name', e.target.value)}
+                          onChange={(e) => {
+                            handleItemChange(item.id, 'product_name', e.target.value);
+                            setActiveProductRowId(item.id);
+                          }}
+                          onFocus={() => setActiveProductRowId(item.id)}
                           className="w-full px-2 py-1 text-xs bg-white border border-border rounded text-text-primary focus:outline-none focus:border-primary font-medium"
                         />
+
+                        {/* Smart Product Suggestions Dropdown */}
+                        {activeProductRowId === item.id && item.product_name.trim().length > 0 && (() => {
+                          const query = item.product_name.trim().toLowerCase();
+                          const matches = products.filter((p) => p.name.toLowerCase().includes(query));
+                          if (matches.length === 0) return null;
+
+                          return (
+                            <div
+                              className="absolute left-2.5 right-2.5 top-full mt-1 bg-white border border-border rounded-lg shadow-lg z-30 max-h-48 overflow-y-auto divide-y divide-border-subtle"
+                              onMouseDown={(e) => e.preventDefault()}
+                            >
+                              {matches.slice(0, 8).map((suggestion) => (
+                                <div
+                                  key={suggestion.id}
+                                  onClick={() => handleSelectProductSuggestion(item.id, suggestion)}
+                                  className="p-2 text-xs hover:bg-light-background cursor-pointer flex items-center justify-between transition"
+                                >
+                                  <div className="font-semibold text-text-primary truncate mr-2">
+                                    {suggestion.name}
+                                  </div>
+                                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 border border-zinc-200 shrink-0">
+                                    {suggestion.default_unit || 'Piece'}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          );
+                        })()}
                       </td>
                       <td className="py-2 px-2.5">
                         <select
@@ -739,11 +839,11 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
               </table>
             </div>
 
-            {/* Quick Suggestions from Master Catalog */}
+            {/* Saved Product Presets */}
             {products.length > 0 && (
               <div className="pt-2 border-t border-border-subtle">
                 <span className="text-[11px] font-semibold text-text-muted block mb-1">
-                  Quick Catalog Presets (Click to append):
+                  Saved Product Presets (Click to append):
                 </span>
                 <div className="flex flex-wrap gap-1.5 max-h-20 overflow-y-auto">
                   {products.map((p) => (

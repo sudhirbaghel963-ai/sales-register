@@ -17,7 +17,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onTabChange }) => 
     { id: 'register', label: 'Sales Register', icon: 'receipt_long' },
     { id: 'khata', label: 'Customers & Khata', icon: 'menu_book', badge: 'Udhaar' },
     { id: 'collections', label: 'Collections', icon: 'payments' },
-    { id: 'products', label: 'Products Master', icon: 'inventory_2' },
+    { id: 'products', label: 'Products', icon: 'inventory_2' },
     { id: 'reports', label: 'Reports & Analytics', icon: 'analytics' },
     { id: 'settings', label: 'Shop Settings', icon: 'settings' },
   ];

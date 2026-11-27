@@ -24,6 +24,7 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
 }) => {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [activeProductRowId, setActiveProductRowId] = useState<string | null>(null);
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(
     bill.customer_id || null
   );
@@ -107,6 +108,18 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
       }
     }
   }, [isOpen, bill]);
+
+  // Close product suggestions dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      if (!target.closest('.product-suggestion-container')) {
+        setActiveProductRowId(null);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   if (!isOpen) return null;
 
@@ -300,6 +313,39 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
 
       if (rpcError) {
         throw new Error(rpcError.message || 'Failed to update bill.');
+      }
+
+      // Auto-save any new products to the products library
+      try {
+        const freshProductsRes = await supabase.from('products').select('*');
+        const currentProductsList = [...(freshProductsRes.data || products)];
+
+        for (const item of items) {
+          const cleanName = item.product_name.trim();
+          if (!cleanName) continue;
+
+          const exists = currentProductsList.some(
+            (p) => p.name.trim().toLowerCase() === cleanName.toLowerCase()
+          );
+
+          if (!exists) {
+            const { data: newProd, error: prodErr } = await supabase
+              .from('products')
+              .insert({
+                name: cleanName,
+                default_unit: item.unit.trim() || 'Piece',
+                is_active: true,
+              })
+              .select()
+              .maybeSingle();
+
+            if (!prodErr && newProd) {
+              currentProductsList.push(newProd);
+            }
+          }
+        }
+      } catch (prodSaveErr) {
+        console.warn('Auto-save products library notice:', prodSaveErr);
       }
 
       onSuccess();
@@ -529,30 +575,51 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
                   {items.map((item) => (
                     <tr key={item.id} className="align-middle hover:bg-zinc-50/50">
                       {/* Product Name & Quick Select */}
-                      <td className="py-2 px-3">
+                      <td className="py-2 px-3 relative product-suggestion-container">
                         <input
                           type="text"
                           required
                           value={item.product_name}
-                          onChange={(e) => handleItemChange(item.id, 'product_name', e.target.value)}
+                          onChange={(e) => {
+                            handleItemChange(item.id, 'product_name', e.target.value);
+                            setActiveProductRowId(item.id);
+                          }}
+                          onFocus={() => setActiveProductRowId(item.id)}
                           placeholder="Item name..."
                           className="w-full px-2 py-1.5 text-xs border border-border rounded focus:ring-1 focus:ring-primary focus:border-primary"
                         />
-                        {/* Quick pick from catalog */}
-                        {products.length > 0 && (
-                          <div className="mt-1 flex flex-wrap gap-1">
-                            {products.slice(0, 3).map((p) => (
-                              <button
-                                type="button"
-                                key={p.id}
-                                onClick={() => handleSelectProduct(item.id, p)}
-                                className="text-[9px] px-1.5 py-0.5 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 rounded transition"
-                              >
-                                {p.name}
-                              </button>
-                            ))}
-                          </div>
-                        )}
+
+                        {/* Smart Product Suggestions Dropdown */}
+                        {activeProductRowId === item.id && item.product_name.trim().length > 0 && (() => {
+                          const query = item.product_name.trim().toLowerCase();
+                          const matches = products.filter((p) => p.name.toLowerCase().includes(query));
+                          if (matches.length === 0) return null;
+
+                          return (
+                            <div
+                              className="absolute left-3 right-3 top-full mt-1 bg-white border border-border rounded-lg shadow-lg z-30 max-h-48 overflow-y-auto divide-y divide-border-subtle"
+                              onMouseDown={(e) => e.preventDefault()}
+                            >
+                              {matches.slice(0, 6).map((suggestion) => (
+                                <div
+                                  key={suggestion.id}
+                                  onClick={() => {
+                                    handleSelectProduct(item.id, suggestion);
+                                    setActiveProductRowId(null);
+                                  }}
+                                  className="p-2 text-xs hover:bg-light-background cursor-pointer flex items-center justify-between transition"
+                                >
+                                  <span className="font-semibold text-text-primary truncate mr-2">
+                                    {suggestion.name}
+                                  </span>
+                                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 border border-zinc-200 shrink-0">
+                                    {suggestion.default_unit || 'Piece'}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          );
+                        })()}
                       </td>
 
                       {/* Unit */}
