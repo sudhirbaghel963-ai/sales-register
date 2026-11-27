@@ -7,6 +7,8 @@ import {
   extractWhatsAppNumberFromNotes,
   formatWhatsAppMessage,
   generateBillPDF,
+  getWhatsAppUrl,
+  shareBillViaWhatsApp,
 } from '../utils/billShareUtils';
 import type { PersistedBillResult, ShopSettings } from '../types';
 
@@ -103,6 +105,24 @@ async function runWhatsAppSharingSuite() {
   assert(waMessage.includes('GRAND TOTAL: ₹1,450.00'), 'Message contains formatted grand total');
   assert(waMessage.includes('LED Bulb 9W') && waMessage.includes('Copper Wire 1.5mm'), 'Message contains itemized lines');
   assert(!waMessage.includes('[WA:'), 'Cleans raw [WA: tag from user-visible note in message');
+
+  // Test 3B: Direct WhatsApp Redirection URL
+  console.log('\n--- Step 3B: Validating Direct WhatsApp Redirection URL ---');
+  const directWaUrl = getWhatsAppUrl('9876543210', waMessage);
+  assert(
+    directWaUrl.startsWith('https://wa.me/919876543210?text='),
+    `Direct WhatsApp URL targets correct contact endpoint: ${directWaUrl.slice(0, 45)}...`
+  );
+  assert(
+    directWaUrl.includes(encodeURIComponent('INV-2026-9999')),
+    'Direct WhatsApp URL encodes invoice number'
+  );
+
+  const directShareResult = shareBillViaWhatsApp(mockBill, '9876543210', mockShop);
+  assert(
+    directShareResult.success && directShareResult.method === 'wa_me',
+    'shareBillViaWhatsApp executes direct wa_me method successfully'
+  );
 
   // Test 4: PDF Receipt Generation
   console.log('\n--- Step 4: Validating PDF Receipt Generation ---');

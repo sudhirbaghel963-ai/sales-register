@@ -38,7 +38,7 @@ export const ThermalReceipt: React.FC<ThermalReceiptProps> = ({
     window.print();
   };
 
-  const handleShareWhatsApp = async () => {
+  const handleShareWhatsApp = () => {
     setShareStatus(null);
     const validation = validateIndianPhone(sharePhone);
     if (!validation.isValid) {
@@ -48,11 +48,11 @@ export const ThermalReceipt: React.FC<ThermalReceiptProps> = ({
 
     setIsSharing(true);
     try {
-      const result = await shareBillViaWhatsApp(bill, validation.cleanPhone, shopSettings);
+      const result = shareBillViaWhatsApp(bill, validation.cleanPhone, shopSettings);
       if (result.success) {
         setShareStatus({
           type: 'success',
-          msg: result.method === 'web_share' ? 'Shared via device app!' : 'WhatsApp opened & PDF downloaded!',
+          msg: 'Opening WhatsApp...',
         });
       } else {
         setShareStatus({ type: 'error', msg: result.error || 'Failed to open WhatsApp' });

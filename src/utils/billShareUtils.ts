@@ -317,13 +317,44 @@ export function downloadBillPDF(bill: PersistedBillResult, shopSettings?: ShopSe
 }
 
 /**
- * Orchestrates full bill sharing via WhatsApp (Web Share API with PDF or wa.me fallback).
+ * Constructs the direct wa.me WhatsApp URL for a clean 10-digit Indian phone and message.
  */
-export async function shareBillViaWhatsApp(
+export function getWhatsAppUrl(cleanPhone: string, message: string): string {
+  return `https://wa.me/91${cleanPhone}?text=${encodeURIComponent(message)}`;
+}
+
+/**
+ * Directly redirects or opens WhatsApp for the given customer phone and invoice message.
+ * - On mobile browsers (Android/iOS): window.location.href triggers the direct OS deep-link into WhatsApp without popup blocker issues.
+ * - On desktop browsers: window.open opens WhatsApp Web or WhatsApp Desktop in a new tab without closing the POS window.
+ */
+export function redirectToWhatsApp(cleanPhone: string, message: string): string {
+  const waUrl = getWhatsAppUrl(cleanPhone, message);
+
+  if (typeof window !== 'undefined') {
+    const isMobile =
+      typeof navigator !== 'undefined' &&
+      /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+
+    if (isMobile) {
+      window.location.href = waUrl;
+    } else {
+      window.open(waUrl, '_blank', 'noopener,noreferrer');
+    }
+  }
+
+  return waUrl;
+}
+
+/**
+ * Directly redirects to WhatsApp with formatted bill invoice details.
+ * Avoids generic OS share picker sheets to guarantee immediate opening of WhatsApp.
+ */
+export function shareBillViaWhatsApp(
   bill: PersistedBillResult,
   targetPhone: string,
   shopSettings?: ShopSettings | null
-): Promise<{ success: boolean; method: 'web_share' | 'wa_me'; error?: string }> {
+): { success: boolean; method: 'wa_me'; waUrl?: string; error?: string } {
   const phoneValidation = validateIndianPhone(targetPhone);
   if (!phoneValidation.isValid) {
     return { success: false, method: 'wa_me', error: phoneValidation.error };
@@ -331,40 +362,8 @@ export async function shareBillViaWhatsApp(
 
   const cleanPhone = phoneValidation.cleanPhone;
   const message = formatWhatsAppMessage(bill, shopSettings);
-  const { file } = generateBillPDF(bill, shopSettings);
 
-  // 1. Check if device supports native file sharing (Android/iOS PWA)
-  if (
-    typeof navigator !== 'undefined' &&
-    navigator.share &&
-    navigator.canShare &&
-    navigator.canShare({ files: [file] })
-  ) {
-    try {
-      await navigator.share({
-        title: `Bill ${bill.bill_number}`,
-        text: message,
-        files: [file],
-      });
-      return { success: true, method: 'web_share' };
-    } catch (shareErr: any) {
-      if (shareErr.name === 'AbortError') {
-        // User closed the share sheet
-        return { success: false, method: 'web_share', error: 'Share cancelled by user.' };
-      }
-      console.warn('Native share failed, falling back to wa.me + download:', shareErr);
-    }
-  }
+  const waUrl = redirectToWhatsApp(cleanPhone, message);
 
-  // 2. Desktop / Fallback flow: Download PDF receipt & open wa.me chat with prefilled message
-  try {
-    downloadBillPDF(bill, shopSettings);
-  } catch (downloadErr) {
-    console.warn('PDF auto-download warning:', downloadErr);
-  }
-
-  const waUrl = `https://wa.me/91${cleanPhone}?text=${encodeURIComponent(message)}`;
-  window.open(waUrl, '_blank', 'noopener,noreferrer');
-
-  return { success: true, method: 'wa_me' };
+  return { success: true, method: 'wa_me', waUrl };
 }
