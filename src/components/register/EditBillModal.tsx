@@ -16,6 +16,27 @@ interface EditBillModalProps {
   onSuccess: () => void;
 }
 
+// Flipkart-style search highlight helper
+function highlightMatch(text: string, query: string) {
+  if (!query.trim()) return <span>{text}</span>;
+  const escaped = query.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const regex = new RegExp(`(${escaped})`, 'gi');
+  const parts = text.split(regex);
+  return (
+    <>
+      {parts.map((part, i) =>
+        part.toLowerCase() === query.trim().toLowerCase() ? (
+          <span key={i} className="font-bold text-primary underline decoration-primary/30 decoration-1">
+            {part}
+          </span>
+        ) : (
+          <span key={i}>{part}</span>
+        )
+      )}
+    </>
+  );
+}
+
 export const EditBillModal: React.FC<EditBillModalProps> = ({
   bill,
   isOpen,
@@ -25,6 +46,7 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [activeProductRowId, setActiveProductRowId] = useState<string | null>(null);
+  const [highlightedSuggestionIndex, setHighlightedSuggestionIndex] = useState<number>(-1);
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(
     bill.customer_id || null
   );
@@ -583,13 +605,48 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
                           onChange={(e) => {
                             handleItemChange(item.id, 'product_name', e.target.value);
                             setActiveProductRowId(item.id);
+                            setHighlightedSuggestionIndex(-1);
                           }}
-                          onFocus={() => setActiveProductRowId(item.id)}
+                          onFocus={() => {
+                            setActiveProductRowId(item.id);
+                            setHighlightedSuggestionIndex(-1);
+                          }}
+                          onKeyDown={(e) => {
+                            if (activeProductRowId !== item.id) return;
+                            const q = item.product_name.trim().toLowerCase();
+                            const matches = products.filter((p) => p.name.toLowerCase().includes(q));
+                            if (matches.length === 0) return;
+
+                            if (e.key === 'ArrowDown') {
+                              e.preventDefault();
+                              setHighlightedSuggestionIndex((prev) =>
+                                prev < matches.length - 1 ? prev + 1 : 0
+                              );
+                            } else if (e.key === 'ArrowUp') {
+                              e.preventDefault();
+                              setHighlightedSuggestionIndex((prev) =>
+                                prev > 0 ? prev - 1 : matches.length - 1
+                              );
+                            } else if (e.key === 'Enter') {
+                              if (
+                                highlightedSuggestionIndex >= 0 &&
+                                highlightedSuggestionIndex < matches.length
+                              ) {
+                                e.preventDefault();
+                                handleSelectProduct(item.id, matches[highlightedSuggestionIndex]);
+                                setActiveProductRowId(null);
+                                setHighlightedSuggestionIndex(-1);
+                              }
+                            } else if (e.key === 'Escape') {
+                              e.preventDefault();
+                              setActiveProductRowId(null);
+                            }
+                          }}
                           placeholder="Item name..."
                           className="w-full px-2 py-1.5 text-xs border border-border rounded focus:ring-1 focus:ring-primary focus:border-primary"
                         />
 
-                        {/* Smart Product Suggestions Dropdown */}
+                        {/* Flipkart-Style Smart Product Suggestions Dropdown */}
                         {activeProductRowId === item.id && item.product_name.trim().length > 0 && (() => {
                           const query = item.product_name.trim().toLowerCase();
                           const matches = products.filter((p) => p.name.toLowerCase().includes(query));
@@ -597,26 +654,44 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
 
                           return (
                             <div
-                              className="absolute left-3 right-3 top-full mt-1 bg-white border border-border rounded-lg shadow-lg z-30 max-h-48 overflow-y-auto divide-y divide-border-subtle"
+                              className="absolute left-3 right-3 top-full mt-1 bg-white border border-zinc-200 rounded-lg shadow-xl z-50 max-h-56 overflow-y-auto divide-y divide-zinc-100"
                               onMouseDown={(e) => e.preventDefault()}
                             >
-                              {matches.slice(0, 6).map((suggestion) => (
-                                <div
-                                  key={suggestion.id}
-                                  onClick={() => {
-                                    handleSelectProduct(item.id, suggestion);
-                                    setActiveProductRowId(null);
-                                  }}
-                                  className="p-2 text-xs hover:bg-light-background cursor-pointer flex items-center justify-between transition"
-                                >
-                                  <span className="font-semibold text-text-primary truncate mr-2">
-                                    {suggestion.name}
-                                  </span>
-                                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 border border-zinc-200 shrink-0">
-                                    {suggestion.default_unit || 'Piece'}
-                                  </span>
-                                </div>
-                              ))}
+                              {matches.slice(0, 10).map((suggestion, sIdx) => {
+                                const isHighlighted = highlightedSuggestionIndex === sIdx;
+                                return (
+                                  <div
+                                    key={suggestion.id}
+                                    onClick={() => {
+                                      handleSelectProduct(item.id, suggestion);
+                                      setActiveProductRowId(null);
+                                      setHighlightedSuggestionIndex(-1);
+                                    }}
+                                    onMouseEnter={() => setHighlightedSuggestionIndex(sIdx)}
+                                    className={`px-3 py-2 text-xs cursor-pointer flex items-center justify-between transition ${
+                                      isHighlighted
+                                        ? 'bg-blue-50 text-blue-900 font-medium'
+                                        : 'hover:bg-zinc-50 text-zinc-800'
+                                    }`}
+                                  >
+                                    <div className="flex items-center gap-2 truncate mr-2">
+                                      <span
+                                        className={`material-symbols-outlined text-[15px] shrink-0 ${
+                                          isHighlighted ? 'text-primary' : 'text-zinc-400'
+                                        }`}
+                                      >
+                                        search
+                                      </span>
+                                      <span className="truncate">
+                                        {highlightMatch(suggestion.name, item.product_name)}
+                                      </span>
+                                    </div>
+                                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-zinc-100 text-zinc-600 border border-zinc-200 shrink-0">
+                                      {suggestion.default_unit || 'Piece'}
+                                    </span>
+                                  </div>
+                                );
+                              })}
                             </div>
                           );
                         })()}

@@ -9,6 +9,27 @@ interface NewBillPOSProps {
   onCancel?: () => void;
 }
 
+// Flipkart-style search highlight helper
+function highlightMatch(text: string, query: string) {
+  if (!query.trim()) return <span>{text}</span>;
+  const escaped = query.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const regex = new RegExp(`(${escaped})`, 'gi');
+  const parts = text.split(regex);
+  return (
+    <>
+      {parts.map((part, i) =>
+        part.toLowerCase() === query.trim().toLowerCase() ? (
+          <span key={i} className="font-bold text-primary underline decoration-primary/30 decoration-1">
+            {part}
+          </span>
+        ) : (
+          <span key={i}>{part}</span>
+        )
+      )}
+    </>
+  );
+}
+
 export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel }) => {
   // --- Form State ---
   const [billDate, setBillDate] = useState<string>(() => {
@@ -42,6 +63,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
   // --- Product & Line Items State ---
   const [products, setProducts] = useState<Product[]>([]);
   const [activeProductRowId, setActiveProductRowId] = useState<string | null>(null);
+  const [highlightedSuggestionIndex, setHighlightedSuggestionIndex] = useState<number>(-1);
   const [isAddingProduct, setIsAddingProduct] = useState(false);
   const [newProdName, setNewProdName] = useState('');
   const [newProdUnit, setNewProdUnit] = useState<string>('Piece');
@@ -157,6 +179,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
       })
     );
     setActiveProductRowId(null);
+    setHighlightedSuggestionIndex(-1);
   };
 
   const handleRemoveItem = (id: string) => {
@@ -741,7 +764,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
                       <td className="py-2 px-2.5 font-mono text-text-muted font-medium">
                         {idx + 1}
                       </td>
-                      <td className="py-2 px-2.5 min-w-[200px] relative product-suggestion-container">
+                      <td className="py-2 px-2.5 min-w-[220px] relative product-suggestion-container">
                         <input
                           type="text"
                           required
@@ -750,12 +773,48 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
                           onChange={(e) => {
                             handleItemChange(item.id, 'product_name', e.target.value);
                             setActiveProductRowId(item.id);
+                            setHighlightedSuggestionIndex(-1);
                           }}
-                          onFocus={() => setActiveProductRowId(item.id)}
+                          onFocus={() => {
+                            setActiveProductRowId(item.id);
+                            setHighlightedSuggestionIndex(-1);
+                          }}
+                          onKeyDown={(e) => {
+                            if (activeProductRowId !== item.id) return;
+                            const q = item.product_name.trim().toLowerCase();
+                            const matches = products.filter((p) => p.name.toLowerCase().includes(q));
+                            if (matches.length === 0) return;
+
+                            if (e.key === 'ArrowDown') {
+                              e.preventDefault();
+                              setHighlightedSuggestionIndex((prev) =>
+                                prev < matches.length - 1 ? prev + 1 : 0
+                              );
+                            } else if (e.key === 'ArrowUp') {
+                              e.preventDefault();
+                              setHighlightedSuggestionIndex((prev) =>
+                                prev > 0 ? prev - 1 : matches.length - 1
+                              );
+                            } else if (e.key === 'Enter') {
+                              if (
+                                highlightedSuggestionIndex >= 0 &&
+                                highlightedSuggestionIndex < matches.length
+                              ) {
+                                e.preventDefault();
+                                handleSelectProductSuggestion(
+                                  item.id,
+                                  matches[highlightedSuggestionIndex]
+                                );
+                              }
+                            } else if (e.key === 'Escape') {
+                              e.preventDefault();
+                              setActiveProductRowId(null);
+                            }
+                          }}
                           className="w-full px-2 py-1 text-xs bg-white border border-border rounded text-text-primary focus:outline-none focus:border-primary font-medium"
                         />
 
-                        {/* Smart Product Suggestions Dropdown */}
+                        {/* Flipkart-Style Smart Product Suggestions Dropdown */}
                         {activeProductRowId === item.id && item.product_name.trim().length > 0 && (() => {
                           const query = item.product_name.trim().toLowerCase();
                           const matches = products.filter((p) => p.name.toLowerCase().includes(query));
@@ -763,23 +822,40 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
 
                           return (
                             <div
-                              className="absolute left-2.5 right-2.5 top-full mt-1 bg-white border border-border rounded-lg shadow-lg z-30 max-h-48 overflow-y-auto divide-y divide-border-subtle"
+                              className="absolute left-0 right-0 top-full mt-1 bg-white border border-zinc-200 rounded-lg shadow-xl z-50 max-h-56 overflow-y-auto divide-y divide-zinc-100"
                               onMouseDown={(e) => e.preventDefault()}
                             >
-                              {matches.slice(0, 8).map((suggestion) => (
-                                <div
-                                  key={suggestion.id}
-                                  onClick={() => handleSelectProductSuggestion(item.id, suggestion)}
-                                  className="p-2 text-xs hover:bg-light-background cursor-pointer flex items-center justify-between transition"
-                                >
-                                  <div className="font-semibold text-text-primary truncate mr-2">
-                                    {suggestion.name}
+                              {matches.slice(0, 10).map((suggestion, sIdx) => {
+                                const isHighlighted = highlightedSuggestionIndex === sIdx;
+                                return (
+                                  <div
+                                    key={suggestion.id}
+                                    onClick={() => handleSelectProductSuggestion(item.id, suggestion)}
+                                    onMouseEnter={() => setHighlightedSuggestionIndex(sIdx)}
+                                    className={`px-3 py-2 text-xs cursor-pointer flex items-center justify-between transition ${
+                                      isHighlighted
+                                        ? 'bg-blue-50 text-blue-900 font-medium'
+                                        : 'hover:bg-zinc-50 text-zinc-800'
+                                    }`}
+                                  >
+                                    <div className="flex items-center gap-2 truncate mr-2">
+                                      <span
+                                        className={`material-symbols-outlined text-[15px] shrink-0 ${
+                                          isHighlighted ? 'text-primary' : 'text-zinc-400'
+                                        }`}
+                                      >
+                                        search
+                                      </span>
+                                      <span className="truncate">
+                                        {highlightMatch(suggestion.name, item.product_name)}
+                                      </span>
+                                    </div>
+                                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-zinc-100 text-zinc-600 border border-zinc-200 shrink-0">
+                                      {suggestion.default_unit || 'Piece'}
+                                    </span>
                                   </div>
-                                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 border border-zinc-200 shrink-0">
-                                    {suggestion.default_unit || 'Piece'}
-                                  </span>
-                                </div>
-                              ))}
+                                );
+                              })}
                             </div>
                           );
                         })()}
@@ -838,27 +914,6 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
                 </tbody>
               </table>
             </div>
-
-            {/* Saved Product Presets */}
-            {products.length > 0 && (
-              <div className="pt-2 border-t border-border-subtle">
-                <span className="text-[11px] font-semibold text-text-muted block mb-1">
-                  Saved Product Presets (Click to append):
-                </span>
-                <div className="flex flex-wrap gap-1.5 max-h-20 overflow-y-auto">
-                  {products.map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => handleAddItem(p)}
-                      className="text-[11px] px-2 py-1 rounded bg-light-background hover:bg-primary-subtle hover:text-primary border border-border font-medium text-text-secondary transition"
-                    >
-                      + {p.name} ({p.default_unit})
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
         </div>
 
