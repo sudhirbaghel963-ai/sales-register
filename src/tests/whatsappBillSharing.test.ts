@@ -7,7 +7,7 @@ import {
   extractWhatsAppNumberFromNotes,
   formatWhatsAppMessage,
   generateBillPDF,
-  getWhatsAppUrl,
+  shareBillPDF,
   shareBillViaWhatsApp,
 } from '../utils/billShareUtils';
 import type { PersistedBillResult, ShopSettings } from '../types';
@@ -106,30 +106,77 @@ async function runWhatsAppSharingSuite() {
   assert(waMessage.includes('LED Bulb 9W') && waMessage.includes('Copper Wire 1.5mm'), 'Message contains itemized lines');
   assert(!waMessage.includes('[WA:'), 'Cleans raw [WA: tag from user-visible note in message');
 
-  // Test 3B: Direct WhatsApp Redirection URL
-  console.log('\n--- Step 3B: Validating Direct WhatsApp Redirection URL ---');
-  const directWaUrl = getWhatsAppUrl('9876543210', waMessage);
-  assert(
-    directWaUrl.startsWith('https://wa.me/919876543210?text='),
-    `Direct WhatsApp URL targets correct contact endpoint: ${directWaUrl.slice(0, 45)}...`
-  );
-  assert(
-    directWaUrl.includes(encodeURIComponent('INV-2026-9999')),
-    'Direct WhatsApp URL encodes invoice number'
-  );
-
-  const directShareResult = shareBillViaWhatsApp(mockBill, '9876543210', mockShop);
-  assert(
-    directShareResult.success && directShareResult.method === 'wa_me',
-    'shareBillViaWhatsApp executes direct wa_me method successfully'
-  );
-
-  // Test 4: PDF Receipt Generation
-  console.log('\n--- Step 4: Validating PDF Receipt Generation ---');
+  // Test 4: PDF Receipt File Generation & Naming
+  console.log('\n--- Step 4: Validating PDF Receipt Generation & File Properties ---');
   const { doc, blob, file, fileName } = generateBillPDF(mockBill, mockShop);
   assert(!!doc && !!blob && !!file, 'Generates valid jsPDF document, Blob, and File objects');
-  assert(fileName.startsWith('Bill_INV') && fileName.endsWith('.pdf'), `Formats safe PDF filename (${fileName})`);
+  assert(fileName === 'Bill_INV-2026-9999.pdf', `Formats proper PDF filename: Bill_[BillNumber].pdf (${fileName})`);
+  assert(file.name === fileName, `File name matches expected document attachment name (${file.name})`);
+  assert(file.type === 'application/pdf', `File type is valid PDF attachment MIME type (${file.type})`);
   assert(blob.size > 1000, `PDF size is valid (${blob.size} bytes)`);
+
+  // Test 4B: Web Share API vs Desktop/Manual Document Attachment Workflow
+  console.log('\n--- Step 4B: Validating Document Attachment Workflows ---');
+  // 1) Test Desktop / Fallback mode (when navigator.canShare is undefined or false)
+  const desktopResult = await shareBillPDF(mockBill, '9876543210', mockShop);
+  assert(
+    desktopResult.success && desktopResult.method === 'desktop_manual',
+    'Executes desktop/manual attachment workflow with PDF download'
+  );
+  assert(
+    desktopResult.message?.includes('Bill_INV-2026-9999.pdf') &&
+      desktopResult.message?.includes('Document') &&
+      !desktopResult.message?.includes('sent automatically'),
+    'Desktop workflow provides clear instructions to attach PDF document in WhatsApp'
+  );
+
+  // 2) Test Mobile Web Share API mode (mocking navigator with canShare)
+  const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  let sharedPayload: any = null;
+  const mockNavigator: any = {
+    canShare: (data: any) => !!data?.files?.length,
+    share: async (data: any) => {
+      sharedPayload = data;
+    },
+  };
+  Object.defineProperty(globalThis, 'navigator', {
+    value: mockNavigator,
+    configurable: true,
+    writable: true,
+  });
+
+  const mobileResult = await shareBillPDF(mockBill, '9876543210', mockShop);
+  assert(
+    mobileResult.success && mobileResult.method === 'web_share',
+    'Mobile mode triggers Web Share API with document attachment'
+  );
+  assert(
+    sharedPayload &&
+      Array.isArray(sharedPayload.files) &&
+      sharedPayload.files[0]?.name === 'Bill_INV-2026-9999.pdf' &&
+      sharedPayload.files[0]?.type === 'application/pdf',
+    'Mobile share sheet passes the actual PDF File object with application/pdf MIME type'
+  );
+
+  // 3) Test User Cancellation Handling (AbortError)
+  mockNavigator.share = async () => {
+    const abortErr: any = new Error('The user dismissed the share dialog.');
+    abortErr.name = 'AbortError';
+    throw abortErr;
+  };
+
+  const cancelResult = await shareBillPDF(mockBill, '9876543210', mockShop);
+  assert(
+    !cancelResult.success && cancelResult.error === 'Share was cancelled.',
+    'Handles user dismiss/cancel of share sheet gracefully without throwing'
+  );
+
+  // Restore original navigator
+  if (originalNavigator) {
+    Object.defineProperty(globalThis, 'navigator', originalNavigator);
+  } else {
+    delete (globalThis as any).navigator;
+  }
 
   // Test 5: Live Database Verification with Supabase
   console.log('\n--- Step 5: Live Database Verification ---');

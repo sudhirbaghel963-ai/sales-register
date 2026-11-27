@@ -317,53 +317,101 @@ export function downloadBillPDF(bill: PersistedBillResult, shopSettings?: ShopSe
 }
 
 /**
- * Constructs the direct wa.me WhatsApp URL for a clean 10-digit Indian phone and message.
+ * Shares the actual bill PDF document file:
+ * - On mobile devices (Android PWA, iOS): Uses Web Share API with navigator.canShare({ files })
+ *   and navigator.share({ files: [file] }) so the native Android share sheet opens with the PDF
+ *   attachment ready to select WhatsApp and send as a Document.
+ * - On desktop or unsupported browsers: Downloads Bill_[BillNumber].pdf directly and opens WhatsApp
+ *   for manual document attachment (📎 > Document).
  */
-export function getWhatsAppUrl(cleanPhone: string, message: string): string {
-  return `https://wa.me/91${cleanPhone}?text=${encodeURIComponent(message)}`;
-}
+export async function shareBillPDF(
+  bill: PersistedBillResult,
+  targetPhone?: string,
+  shopSettings?: ShopSettings | null
+): Promise<{
+  success: boolean;
+  method: 'web_share' | 'desktop_manual';
+  fileName: string;
+  message?: string;
+  error?: string;
+}> {
+  const { file, fileName } = generateBillPDF(bill, shopSettings);
 
-/**
- * Directly redirects or opens WhatsApp for the given customer phone and invoice message.
- * - On mobile browsers (Android/iOS): window.location.href triggers the direct OS deep-link into WhatsApp without popup blocker issues.
- * - On desktop browsers: window.open opens WhatsApp Web or WhatsApp Desktop in a new tab without closing the POS window.
- */
-export function redirectToWhatsApp(cleanPhone: string, message: string): string {
-  const waUrl = getWhatsAppUrl(cleanPhone, message);
-
-  if (typeof window !== 'undefined') {
-    const isMobile =
-      typeof navigator !== 'undefined' &&
-      /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
-
-    if (isMobile) {
-      window.location.href = waUrl;
-    } else {
-      window.open(waUrl, '_blank', 'noopener,noreferrer');
+  // 1. Mobile devices (Android PWA, iOS) supporting Web Share API with files
+  if (
+    typeof navigator !== 'undefined' &&
+    typeof navigator.share === 'function' &&
+    typeof navigator.canShare === 'function' &&
+    navigator.canShare({ files: [file] })
+  ) {
+    try {
+      await navigator.share({
+        title: `Bill ${bill.bill_number}`,
+        files: [file],
+      });
+      return {
+        success: true,
+        method: 'web_share',
+        fileName,
+        message: 'Share sheet opened. Select WhatsApp and confirm sending the PDF document.',
+      };
+    } catch (err: any) {
+      if (err.name === 'AbortError') {
+        return {
+          success: false,
+          method: 'web_share',
+          fileName,
+          error: 'Share was cancelled.',
+        };
+      }
+      console.warn('Native file share failed, falling back to manual attachment workflow:', err);
     }
   }
 
-  return waUrl;
+  // 2. Desktop or unsupported browsers: Automatically download PDF receipt
+  try {
+    downloadBillPDF(bill, shopSettings);
+  } catch (downloadErr) {
+    console.warn('PDF download failed:', downloadErr);
+  }
+
+  // If a valid phone number is provided, open WhatsApp Web/chat for manual attachment
+  let cleanPhone = '';
+  if (targetPhone && targetPhone.trim()) {
+    const val = validateIndianPhone(targetPhone);
+    if (val.isValid) {
+      cleanPhone = val.cleanPhone;
+    }
+  }
+
+  if (cleanPhone && typeof window !== 'undefined') {
+    const waUrl = `https://web.whatsapp.com/send/?phone=91${cleanPhone}`;
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
+  }
+
+  return {
+    success: true,
+    method: 'desktop_manual',
+    fileName,
+    message: cleanPhone
+      ? `PDF downloaded (${fileName}). In WhatsApp, click 📎 (Attach) > Document and send the downloaded PDF.`
+      : `PDF downloaded (${fileName}). Open WhatsApp, click 📎 (Attach) > Document and send the downloaded PDF.`,
+  };
 }
 
 /**
- * Directly redirects to WhatsApp with formatted bill invoice details.
- * Avoids generic OS share picker sheets to guarantee immediate opening of WhatsApp.
+ * Backward-compatible wrapper for sharing bill as a PDF document.
  */
-export function shareBillViaWhatsApp(
+export async function shareBillViaWhatsApp(
   bill: PersistedBillResult,
-  targetPhone: string,
+  targetPhone?: string,
   shopSettings?: ShopSettings | null
-): { success: boolean; method: 'wa_me'; waUrl?: string; error?: string } {
-  const phoneValidation = validateIndianPhone(targetPhone);
-  if (!phoneValidation.isValid) {
-    return { success: false, method: 'wa_me', error: phoneValidation.error };
-  }
-
-  const cleanPhone = phoneValidation.cleanPhone;
-  const message = formatWhatsAppMessage(bill, shopSettings);
-
-  const waUrl = redirectToWhatsApp(cleanPhone, message);
-
-  return { success: true, method: 'wa_me', waUrl };
+): Promise<{
+  success: boolean;
+  method: 'web_share' | 'desktop_manual';
+  fileName: string;
+  message?: string;
+  error?: string;
+}> {
+  return shareBillPDF(bill, targetPhone, shopSettings);
 }

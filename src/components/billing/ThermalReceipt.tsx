@@ -4,7 +4,7 @@ import {
   validateIndianPhone,
   extractWhatsAppNumberFromNotes,
   cleanDisplayNotes,
-  shareBillViaWhatsApp,
+  shareBillPDF,
   downloadBillPDF,
 } from '../../utils/billShareUtils';
 
@@ -32,30 +32,38 @@ export const ThermalReceipt: React.FC<ThermalReceiptProps> = ({
   );
   const [showPhoneEdit, setShowPhoneEdit] = useState(!initialPhone);
   const [isSharing, setIsSharing] = useState(false);
-  const [shareStatus, setShareStatus] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
+  const [shareStatus, setShareStatus] = useState<{ type: 'success' | 'info' | 'error'; msg: string } | null>(null);
 
   const handlePrint = () => {
     window.print();
   };
 
-  const handleShareWhatsApp = () => {
+  const handleShareWhatsApp = async () => {
     setShareStatus(null);
-    const validation = validateIndianPhone(sharePhone);
-    if (!validation.isValid) {
-      setShareStatus({ type: 'error', msg: validation.error || 'Invalid 10-digit mobile number' });
-      return;
+    let validCleanPhone: string | undefined = undefined;
+
+    if (sharePhone && sharePhone.trim()) {
+      const validation = validateIndianPhone(sharePhone);
+      if (!validation.isValid) {
+        setShareStatus({ type: 'error', msg: validation.error || 'Invalid 10-digit mobile number' });
+        return;
+      }
+      validCleanPhone = validation.cleanPhone;
     }
 
     setIsSharing(true);
     try {
-      const result = shareBillViaWhatsApp(bill, validation.cleanPhone, shopSettings);
+      const result = await shareBillPDF(bill, validCleanPhone, shopSettings);
       if (result.success) {
         setShareStatus({
           type: 'success',
-          msg: 'Opening WhatsApp...',
+          msg: result.message || 'PDF attachment ready. Select WhatsApp and confirm sending.',
         });
       } else {
-        setShareStatus({ type: 'error', msg: result.error || 'Failed to open WhatsApp' });
+        setShareStatus({
+          type: result.error?.includes('cancelled') ? 'info' : 'error',
+          msg: result.error || 'Failed to share PDF document.',
+        });
       }
     } catch (err: any) {
       setShareStatus({ type: 'error', msg: err.message || 'Share action failed' });
@@ -208,7 +216,7 @@ export const ThermalReceipt: React.FC<ThermalReceiptProps> = ({
               <span className="w-5 h-5 rounded-full bg-[#25D366] text-white flex items-center justify-center text-[12px] font-bold">
                 📱
               </span>
-              <span>Share Bill on WhatsApp</span>
+              <span>Share Bill PDF (Document)</span>
             </div>
             {sharePhone && !showPhoneEdit && (
               <button
@@ -230,17 +238,18 @@ export const ThermalReceipt: React.FC<ThermalReceiptProps> = ({
                   maxLength={10}
                   value={sharePhone}
                   onChange={(e) => setSharePhone(e.target.value.replace(/\D/g, ''))}
-                  placeholder="Enter 10-digit mobile number"
+                  placeholder="Enter 10-digit mobile number (optional)"
                   className="w-full py-1.5 text-xs text-text-primary focus:outline-none font-mono"
                 />
               </div>
               <button
                 type="button"
                 onClick={handleShareWhatsApp}
-                disabled={isSharing || sharePhone.length !== 10}
+                disabled={isSharing || (sharePhone.length > 0 && sharePhone.length !== 10)}
                 className="px-3.5 py-1.5 bg-[#25D366] hover:bg-[#20bd5a] disabled:opacity-50 text-white text-xs font-bold rounded-lg shadow-sm flex items-center gap-1 transition shrink-0"
               >
-                {isSharing ? 'Sending...' : 'Send'}
+                <span className="material-symbols-outlined text-[16px]">share</span>
+                <span>{isSharing ? 'Sharing...' : 'Share PDF'}</span>
               </button>
             </div>
           ) : (
@@ -251,8 +260,12 @@ export const ThermalReceipt: React.FC<ThermalReceiptProps> = ({
                 disabled={isSharing}
                 className="flex-1 py-2 px-3 bg-[#25D366] hover:bg-[#20bd5a] active:scale-[0.98] disabled:opacity-50 text-white text-xs font-bold rounded-lg shadow-sm flex items-center justify-center gap-1.5 transition"
               >
-                <span className="material-symbols-outlined text-[16px]">send</span>
-                <span>Send to +91 {sharePhone}</span>
+                <span className="material-symbols-outlined text-[16px]">share</span>
+                <span>
+                  {isSharing
+                    ? 'Preparing PDF...'
+                    : `Share PDF ${sharePhone ? `(+91 ${sharePhone})` : 'Document'}`}
+                </span>
               </button>
               <button
                 type="button"
@@ -268,8 +281,12 @@ export const ThermalReceipt: React.FC<ThermalReceiptProps> = ({
 
           {shareStatus && (
             <div
-              className={`text-[11px] font-medium ${
-                shareStatus.type === 'error' ? 'text-red-600' : 'text-emerald-700'
+              className={`text-[11px] font-medium p-2 rounded-lg leading-relaxed ${
+                shareStatus.type === 'error'
+                  ? 'bg-red-50 text-red-700 border border-red-200'
+                  : shareStatus.type === 'info'
+                  ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                  : 'bg-emerald-100/70 text-emerald-800 border border-emerald-200'
               }`}
             >
               {shareStatus.msg}
