@@ -1,11 +1,18 @@
-const CACHE_NAME = 'sales-register-shell-v1';
+const CACHE_NAME = 'sales-register-shell-v2';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/manifest.json',
+  '/favicon.png',
+  '/favicon.ico',
+  '/apple-touch-icon.png',
+  '/icon-192x192.png',
+  '/icon-512x512.png',
+  '/icon-192x192-maskable.png',
+  '/icon-512x512-maskable.png',
   '/icon-192.png',
   '/icon-512.png',
-  '/favicon.svg'
+  '/logo.png'
 ];
 
 // 1. Install event: Cache application shell

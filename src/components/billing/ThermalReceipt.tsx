@@ -4,7 +4,6 @@ import {
   validateIndianPhone,
   extractWhatsAppNumberFromNotes,
   cleanDisplayNotes,
-  sendBillDirectToWhatsApp,
   shareBillPDF,
   downloadBillPDF,
 } from '../../utils/billShareUtils';
@@ -39,7 +38,7 @@ export const ThermalReceipt: React.FC<ThermalReceiptProps> = ({
     window.print();
   };
 
-  const handleSendBillDirect = () => {
+  const handleShareWhatsApp = async () => {
     setShareStatus(null);
     let validCleanPhone: string | undefined = undefined;
 
@@ -50,28 +49,6 @@ export const ThermalReceipt: React.FC<ThermalReceiptProps> = ({
         return;
       }
       validCleanPhone = validation.cleanPhone;
-    }
-
-    try {
-      sendBillDirectToWhatsApp(bill, validCleanPhone, shopSettings);
-      setShareStatus({
-        type: 'success',
-        msg: 'Redirecting directly to WhatsApp...',
-      });
-    } catch (err: any) {
-      setShareStatus({ type: 'error', msg: err.message || 'Failed to redirect to WhatsApp' });
-    }
-  };
-
-  const handleSharePDFDocument = async () => {
-    setShareStatus(null);
-    let validCleanPhone: string | undefined = undefined;
-
-    if (sharePhone && sharePhone.trim()) {
-      const validation = validateIndianPhone(sharePhone);
-      if (validation.isValid) {
-        validCleanPhone = validation.cleanPhone;
-      }
     }
 
     setIsSharing(true);
@@ -239,7 +216,7 @@ export const ThermalReceipt: React.FC<ThermalReceiptProps> = ({
               <span className="w-5 h-5 rounded-full bg-[#25D366] text-white flex items-center justify-center text-[12px] font-bold">
                 📱
               </span>
-              <span>Send Bill on WhatsApp</span>
+              <span>Share Bill PDF (Document)</span>
             </div>
             {sharePhone && !showPhoneEdit && (
               <button
@@ -253,81 +230,52 @@ export const ThermalReceipt: React.FC<ThermalReceiptProps> = ({
           </div>
 
           {showPhoneEdit ? (
-            <div className="space-y-1.5">
-              <div className="flex gap-1.5">
-                <div className="flex items-center bg-white border border-emerald-300 rounded-lg px-2 flex-1 shadow-xs focus-within:ring-1 focus-within:ring-[#25D366]">
-                  <span className="text-xs font-semibold text-zinc-500 mr-1 select-none">+91</span>
-                  <input
-                    type="tel"
-                    maxLength={10}
-                    value={sharePhone}
-                    onChange={(e) => setSharePhone(e.target.value.replace(/\D/g, ''))}
-                    placeholder="Enter 10-digit mobile number"
-                    className="w-full py-1.5 text-xs text-text-primary focus:outline-none font-mono"
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={handleSendBillDirect}
-                  disabled={sharePhone.length > 0 && sharePhone.length !== 10}
-                  className="px-4 py-1.5 bg-[#25D366] hover:bg-[#20bd5a] active:scale-[0.98] disabled:opacity-50 text-white text-xs font-bold rounded-lg shadow-sm flex items-center gap-1 transition shrink-0"
-                >
-                  <span className="material-symbols-outlined text-[16px]">send</span>
-                  <span>Send Bill</span>
-                </button>
+            <div className="flex gap-1.5">
+              <div className="flex items-center bg-white border border-emerald-300 rounded-lg px-2 flex-1 shadow-xs focus-within:ring-1 focus-within:ring-[#25D366]">
+                <span className="text-xs font-semibold text-zinc-500 mr-1 select-none">+91</span>
+                <input
+                  type="tel"
+                  maxLength={10}
+                  value={sharePhone}
+                  onChange={(e) => setSharePhone(e.target.value.replace(/\D/g, ''))}
+                  placeholder="Enter 10-digit mobile number (optional)"
+                  className="w-full py-1.5 text-xs text-text-primary focus:outline-none font-mono"
+                />
               </div>
-              <div className="flex items-center justify-between pt-0.5">
-                <button
-                  type="button"
-                  onClick={handleSharePDFDocument}
-                  disabled={isSharing}
-                  className="text-[11px] text-emerald-800 hover:underline flex items-center gap-1 font-medium"
-                >
-                  <span className="material-symbols-outlined text-[14px]">attach_file</span>
-                  <span>{isSharing ? 'Sharing Document...' : 'Or share as PDF Document'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => downloadBillPDF(bill, shopSettings)}
-                  className="text-[11px] text-zinc-600 hover:underline flex items-center gap-1 font-medium"
-                >
-                  <span className="material-symbols-outlined text-[14px] text-danger">picture_as_pdf</span>
-                  <span>Download PDF</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={handleShareWhatsApp}
+                disabled={isSharing || (sharePhone.length > 0 && sharePhone.length !== 10)}
+                className="px-3.5 py-1.5 bg-[#25D366] hover:bg-[#20bd5a] disabled:opacity-50 text-white text-xs font-bold rounded-lg shadow-sm flex items-center gap-1 transition shrink-0"
+              >
+                <span className="material-symbols-outlined text-[16px]">share</span>
+                <span>{isSharing ? 'Sharing...' : 'Share PDF'}</span>
+              </button>
             </div>
           ) : (
-            <div className="space-y-1.5">
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={handleSendBillDirect}
-                  className="flex-1 py-2 px-3 bg-[#25D366] hover:bg-[#20bd5a] active:scale-[0.98] text-white text-xs font-bold rounded-lg shadow-sm flex items-center justify-center gap-1.5 transition"
-                >
-                  <span className="material-symbols-outlined text-[16px]">send</span>
-                  <span>Send Bill {sharePhone ? `(+91 ${sharePhone})` : 'to WhatsApp'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => downloadBillPDF(bill, shopSettings)}
-                  title="Download PDF Bill Receipt"
-                  className="px-3 py-2 bg-white hover:bg-zinc-100 text-zinc-700 border border-zinc-200 rounded-lg shadow-xs transition flex items-center justify-center gap-1 text-xs font-semibold"
-                >
-                  <span className="material-symbols-outlined text-[16px] text-danger">picture_as_pdf</span>
-                  <span className="hidden sm:inline">PDF</span>
-                </button>
-              </div>
-              <div className="flex items-center justify-start pt-0.5">
-                <button
-                  type="button"
-                  onClick={handleSharePDFDocument}
-                  disabled={isSharing}
-                  className="text-[11px] text-emerald-800 hover:underline flex items-center gap-1 font-medium"
-                >
-                  <span className="material-symbols-outlined text-[14px]">attach_file</span>
-                  <span>{isSharing ? 'Preparing...' : 'Share as PDF Document attachment instead'}</span>
-                </button>
-              </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={handleShareWhatsApp}
+                disabled={isSharing}
+                className="flex-1 py-2 px-3 bg-[#25D366] hover:bg-[#20bd5a] active:scale-[0.98] disabled:opacity-50 text-white text-xs font-bold rounded-lg shadow-sm flex items-center justify-center gap-1.5 transition"
+              >
+                <span className="material-symbols-outlined text-[16px]">share</span>
+                <span>
+                  {isSharing
+                    ? 'Preparing PDF...'
+                    : `Share PDF ${sharePhone ? `(+91 ${sharePhone})` : 'Document'}`}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => downloadBillPDF(bill, shopSettings)}
+                title="Download PDF Bill Receipt"
+                className="px-3 py-2 bg-white hover:bg-zinc-100 text-zinc-700 border border-zinc-200 rounded-lg shadow-xs transition flex items-center justify-center gap-1 text-xs font-semibold"
+              >
+                <span className="material-symbols-outlined text-[16px] text-danger">picture_as_pdf</span>
+                <span className="hidden sm:inline">PDF</span>
+              </button>
             </div>
           )}
 

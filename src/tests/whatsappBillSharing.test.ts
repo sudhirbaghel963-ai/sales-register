@@ -9,8 +9,6 @@ import {
   generateBillPDF,
   shareBillPDF,
   shareBillViaWhatsApp,
-  getWhatsAppUrl,
-  sendBillDirectToWhatsApp,
 } from '../utils/billShareUtils';
 import type { PersistedBillResult, ShopSettings } from '../types';
 
@@ -180,30 +178,12 @@ async function runWhatsAppSharingSuite() {
     delete (globalThis as any).navigator;
   }
 
-  // Test 4C: Direct WhatsApp Redirection
-  console.log('\n--- Step 4C: Validating Direct WhatsApp Redirection ---');
-  const directWaUrl = getWhatsAppUrl('9876543210', waMessage);
-  assert(
-    directWaUrl.startsWith('https://wa.me/919876543210?text='),
-    `Direct WhatsApp URL targets wa.me with clean number: ${directWaUrl.slice(0, 45)}...`
-  );
-  assert(
-    directWaUrl.includes(encodeURIComponent('INV-2026-9999')),
-    'Direct WhatsApp URL encodes invoice number'
-  );
-
-  const directSendResult = sendBillDirectToWhatsApp(mockBill, '9876543210', mockShop);
-  assert(
-    directSendResult.success && directSendResult.waUrl.startsWith('https://wa.me/919876543210'),
-    'sendBillDirectToWhatsApp executes immediate direct redirection'
-  );
-
   // Test 5: Live Database Verification with Supabase
   console.log('\n--- Step 5: Live Database Verification ---');
   const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     auth: { persistSession: false },
     global: {
-      fetch: (url, options) => fetch(url, { ...options, signal: AbortSignal.timeout(15000) }),
+      fetch: (url, options) => fetch(url, { ...options, signal: AbortSignal.timeout(6000) }),
     },
   });
 

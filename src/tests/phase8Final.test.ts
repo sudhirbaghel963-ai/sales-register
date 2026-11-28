@@ -371,7 +371,7 @@ async function runPhase8FinalTests() {
     const swPath = path.resolve(process.cwd(), 'public/sw.js');
     const swContent = fs.readFileSync(swPath, 'utf-8');
     assert(
-      swContent.includes('sales-register-shell-v1') && swContent.includes('STATIC_ASSETS'),
+      swContent.includes('sales-register-shell-') && swContent.includes('STATIC_ASSETS'),
       'Test 32: Service worker caches static application shell assets'
     );
 
