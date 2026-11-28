@@ -317,6 +317,64 @@ export function downloadBillPDF(bill: PersistedBillResult, shopSettings?: ShopSe
 }
 
 /**
+ * Constructs the direct WhatsApp URL for a clean 10-digit Indian phone (or universal send URL if no phone)
+ * with the pre-filled invoice message.
+ */
+export function getWhatsAppUrl(cleanPhone?: string, message?: string): string {
+  const encodedText = message ? encodeURIComponent(message) : '';
+  if (cleanPhone && cleanPhone.trim()) {
+    return `https://wa.me/91${cleanPhone.trim()}${encodedText ? `?text=${encodedText}` : ''}`;
+  }
+  return `https://api.whatsapp.com/send${encodedText ? `?text=${encodedText}` : ''}`;
+}
+
+/**
+ * Directly redirects or opens WhatsApp with the prefilled invoice message.
+ * - On mobile devices (Android/iOS): window.location.href directly triggers the OS deep-link into WhatsApp.
+ * - On desktop browsers: window.open opens WhatsApp Web or WhatsApp Desktop in a new tab without closing the POS register.
+ */
+export function redirectToWhatsApp(cleanPhone?: string, message?: string): string {
+  const waUrl = getWhatsAppUrl(cleanPhone, message);
+
+  if (typeof window !== 'undefined') {
+    const isMobile =
+      typeof navigator !== 'undefined' &&
+      /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+
+    if (isMobile) {
+      window.location.href = waUrl;
+    } else {
+      window.open(waUrl, '_blank', 'noopener,noreferrer');
+    }
+  }
+
+  return waUrl;
+}
+
+/**
+ * Directly redirects to WhatsApp with formatted bill invoice details.
+ * Immediate, synchronous execution guarantees instant redirection with zero popup blocker interference.
+ */
+export function sendBillDirectToWhatsApp(
+  bill: PersistedBillResult,
+  targetPhone?: string,
+  shopSettings?: ShopSettings | null
+): { success: boolean; waUrl: string } {
+  let cleanPhone = '';
+  if (targetPhone && targetPhone.trim()) {
+    const val = validateIndianPhone(targetPhone);
+    if (val.isValid) {
+      cleanPhone = val.cleanPhone;
+    }
+  }
+
+  const message = formatWhatsAppMessage(bill, shopSettings);
+  const waUrl = redirectToWhatsApp(cleanPhone, message);
+
+  return { success: true, waUrl };
+}
+
+/**
  * Shares the actual bill PDF document file:
  * - On mobile devices (Android PWA, iOS): Uses Web Share API with navigator.canShare({ files })
  *   and navigator.share({ files: [file] }) so the native Android share sheet opens with the PDF
