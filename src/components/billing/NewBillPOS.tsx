@@ -55,6 +55,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [customerSearch, setCustomerSearch] = useState('');
   const [showCustomerDropdown, setShowCustomerDropdown] = useState(false);
+  const [highlightedCustomerIndex, setHighlightedCustomerIndex] = useState<number>(-1);
   const [isAddingCustomer, setIsAddingCustomer] = useState(false);
   const [newCustName, setNewCustName] = useState('');
   const [newCustPhone, setNewCustPhone] = useState('');
@@ -62,6 +63,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
   const [customerLoading, setCustomerLoading] = useState(false);
   const [whatsappNumber, setWhatsappNumber] = useState('');
   const [updateCustomerPhone, setUpdateCustomerPhone] = useState(false);
+  const searchTimeoutRefCust = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Auto-fill WhatsApp number when selecting an existing customer with a saved phone
   useEffect(() => {
@@ -101,12 +103,15 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
     loadShopSettings();
   }, []);
 
-  // Close product suggestions dropdown when clicking outside
+  // Close suggestions dropdowns when clicking outside
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
       if (!target.closest('.product-suggestion-container')) {
         setActiveProductRowId(null);
+      }
+      if (!target.closest('.customer-suggestion-container')) {
+        setShowCustomerDropdown(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -115,11 +120,73 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
 
   const loadCustomers = async () => {
     try {
-      const { data } = await supabase.from('customers').select('*').order('name');
-      if (data) setCustomers(data);
+      const [custRes, balRes] = await Promise.all([
+        supabase.from('customers').select('*').order('name'),
+        supabase.from('customer_balances').select('customer_id, outstanding_balance'),
+      ]);
+
+      const balanceMap = new Map<string, number>();
+      if (balRes.data) {
+        balRes.data.forEach((b: any) => {
+          balanceMap.set(b.customer_id, Number(b.outstanding_balance) || 0);
+        });
+      }
+
+      if (custRes.data) {
+        const enriched = custRes.data.map((c: any) => ({
+          ...c,
+          current_balance: balanceMap.get(c.id) || 0,
+        }));
+        setCustomers(enriched);
+      }
     } catch (err) {
       console.warn('Customer load skipped:', err);
     }
+  };
+
+  const searchLiveCustomers = (query: string) => {
+    if (searchTimeoutRefCust.current) clearTimeout(searchTimeoutRefCust.current);
+    const cleanQ = query.trim();
+    if (!cleanQ || cleanQ.length < 1) return;
+
+    searchTimeoutRefCust.current = setTimeout(async () => {
+      try {
+        const { data: custData, error: custErr } = await supabase
+          .from('customers')
+          .select('*')
+          .or(`name.ilike.%${cleanQ}%,phone.ilike.%${cleanQ}%`)
+          .limit(10);
+
+        if (!custErr && custData && custData.length > 0) {
+          const custIds = custData.map((c) => c.id);
+          const { data: balData } = await supabase
+            .from('customer_balances')
+            .select('customer_id, outstanding_balance')
+            .in('customer_id', custIds);
+
+          const balMap = new Map<string, number>();
+          (balData || []).forEach((b: any) => {
+            balMap.set(b.customer_id, Number(b.outstanding_balance) || 0);
+          });
+
+          setCustomers((prev) => {
+            const existingMap = new Map(prev.map((c) => [c.id, c]));
+            let changed = false;
+            for (const item of custData) {
+              const curBal = balMap.get(item.id) ?? (existingMap.get(item.id)?.current_balance || 0);
+              const enriched = { ...item, current_balance: curBal };
+              if (!existingMap.has(item.id) || existingMap.get(item.id)?.current_balance !== curBal) {
+                existingMap.set(item.id, enriched);
+                changed = true;
+              }
+            }
+            return changed ? Array.from(existingMap.values()) : prev;
+          });
+        }
+      } catch (err) {
+        console.warn('Live customer search notice:', err);
+      }
+    }, 150);
   };
 
   const loadProducts = async () => {
@@ -268,9 +335,17 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
 
       if (error) throw error;
       if (data) {
-        setCustomers((prev) => [...prev, data]);
-        setSelectedCustomer(data);
+        const enriched: Customer = { ...data, current_balance: 0 };
+        setCustomers((prev) => [...prev, enriched]);
+        setSelectedCustomer(enriched);
+        setCustomerSearch(enriched.name);
+        if (enriched.phone) {
+          const parsed = validateIndianPhone(enriched.phone);
+          setWhatsappNumber(parsed.isValid ? parsed.cleanPhone : enriched.phone.replace(/\D/g, '').slice(-10));
+          setUpdateCustomerPhone(false);
+        }
         setIsAddingCustomer(false);
+        setShowCustomerDropdown(false);
         setNewCustName('');
         setNewCustPhone('');
         setNewCustAddress('');
@@ -476,12 +551,90 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
     ]);
   };
 
-  // Filtered customer search
-  const filteredCustomers = customers.filter((c) => {
-    if (!customerSearch.trim()) return true;
-    const q = customerSearch.toLowerCase();
-    return c.name.toLowerCase().includes(q) || (c.phone && c.phone.includes(q));
-  });
+  // --- Customer Autocomplete Selection & Navigation Handlers ---
+  const handleSelectCustomer = (cust: Customer) => {
+    setSelectedCustomer(cust);
+    setCustomerSearch(cust.name);
+    setShowCustomerDropdown(false);
+    setHighlightedCustomerIndex(-1);
+
+    // Auto-fill WhatsApp number if available
+    if (cust.phone) {
+      const parsed = validateIndianPhone(cust.phone);
+      setWhatsappNumber(parsed.isValid ? parsed.cleanPhone : cust.phone.replace(/\D/g, '').slice(-10));
+      setUpdateCustomerPhone(false);
+    }
+  };
+
+  const handleCustomerSearchChange = (value: string) => {
+    setCustomerSearch(value);
+    setHighlightedCustomerIndex(-1);
+
+    // If an existing customer was linked, but user alters the name, unlink the customer ID
+    if (selectedCustomer && selectedCustomer.name !== value) {
+      setSelectedCustomer(null);
+    }
+
+    if (value.trim().length >= 1) {
+      setShowCustomerDropdown(true);
+      searchLiveCustomers(value);
+    } else {
+      setShowCustomerDropdown(false);
+    }
+  };
+
+  const handleCustomerKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!showCustomerDropdown || filteredCustomers.length === 0) {
+      if (e.key === 'ArrowDown' && customerSearch.trim().length >= 1) {
+        setShowCustomerDropdown(true);
+      }
+      return;
+    }
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setHighlightedCustomerIndex((prev) =>
+        prev < filteredCustomers.length - 1 ? prev + 1 : 0
+      );
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setHighlightedCustomerIndex((prev) =>
+        prev > 0 ? prev - 1 : filteredCustomers.length - 1
+      );
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (highlightedCustomerIndex >= 0 && highlightedCustomerIndex < filteredCustomers.length) {
+        handleSelectCustomer(filteredCustomers[highlightedCustomerIndex]);
+      }
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      setShowCustomerDropdown(false);
+      setHighlightedCustomerIndex(-1);
+    }
+  };
+
+  // Filtered customer search with prefix prioritization
+  const filteredCustomers = React.useMemo(() => {
+    const q = customerSearch.trim().toLowerCase();
+    if (!q || q.length < 1) return [];
+
+    const matches = customers.filter((c) => {
+      const nameMatch = c.name.toLowerCase().includes(q);
+      const phoneMatch = c.phone ? c.phone.includes(q) : false;
+      return nameMatch || phoneMatch;
+    });
+
+    // Prioritize customers whose names start with the typed query
+    matches.sort((a, b) => {
+      const aStarts = a.name.toLowerCase().startsWith(q);
+      const bStarts = b.name.toLowerCase().startsWith(q);
+      if (aStarts && !bStarts) return -1;
+      if (!aStarts && bStarts) return 1;
+      return a.name.localeCompare(b.name);
+    });
+
+    return matches.slice(0, 10);
+  }, [customers, customerSearch]);
 
   return (
     <div className="space-y-4 max-w-6xl mx-auto select-none">
@@ -556,7 +709,15 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
               </h2>
               {selectedCustomer ? (
                 <button
-                  onClick={() => setSelectedCustomer(null)}
+                  type="button"
+                  onClick={() => {
+                    setSelectedCustomer(null);
+                    setCustomerSearch('');
+                    setWhatsappNumber('');
+                    setUpdateCustomerPhone(false);
+                    setShowCustomerDropdown(false);
+                    setHighlightedCustomerIndex(-1);
+                  }}
                   className="text-[11px] text-primary hover:underline font-semibold"
                 >
                   Change Customer
@@ -573,19 +734,67 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
             </div>
 
             {selectedCustomer ? (
-              <div className="p-3 rounded-lg bg-primary-subtle border border-primary/20 flex items-center justify-between">
-                <div>
-                  <div className="font-bold text-sm text-text-primary">{selectedCustomer.name}</div>
-                  <div className="text-xs text-text-secondary flex items-center gap-3 mt-0.5 font-mono">
-                    {selectedCustomer.phone && <span>Ph: {selectedCustomer.phone}</span>}
-                    {selectedCustomer.address && <span>{selectedCustomer.address}</span>}
+              <div className="p-3 rounded-lg bg-primary-subtle border border-primary/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center shrink-0">
+                    <span className="material-symbols-outlined text-[18px]">person</span>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="font-bold text-sm text-text-primary flex items-center gap-2 flex-wrap">
+                      <span className="truncate">{selectedCustomer.name}</span>
+                      <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-white text-primary border border-primary/30 uppercase tracking-wider shrink-0">
+                        Selected
+                      </span>
+                    </div>
+                    <div className="text-xs text-text-secondary flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5 font-mono">
+                      {selectedCustomer.phone ? (
+                        <span>Ph: {selectedCustomer.phone}</span>
+                      ) : (
+                        <span className="font-sans italic text-zinc-400">No phone</span>
+                      )}
+                      {selectedCustomer.address && (
+                        <span className="font-sans truncate max-w-[180px]">· {selectedCustomer.address}</span>
+                      )}
+                    </div>
                   </div>
                 </div>
-                <div className="text-right">
-                  <span className="text-[10px] font-semibold uppercase text-text-muted block">Account Type</span>
-                  <span className="text-xs font-bold text-primary px-2 py-0.5 rounded bg-white border border-primary/20">
-                    Registered
-                  </span>
+
+                <div className="flex items-center gap-2.5 self-end sm:self-center shrink-0">
+                  {Number(selectedCustomer.current_balance) > 0 ? (
+                    <div className="text-right">
+                      <span className="text-[9px] uppercase tracking-wider font-bold text-amber-900 block">
+                        Outstanding Udhaar
+                      </span>
+                      <span className="text-xs font-extrabold text-amber-900 px-2.5 py-0.5 rounded bg-amber-100 border border-amber-300 inline-block font-mono">
+                        ₹{Number(selectedCustomer.current_balance).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="text-right">
+                      <span className="text-[9px] uppercase tracking-wider font-semibold text-emerald-800 block">
+                        Udhaar Balance
+                      </span>
+                      <span className="text-xs font-bold text-emerald-800 px-2.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 inline-block">
+                        Clear (₹0.00)
+                      </span>
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedCustomer(null);
+                      setCustomerSearch('');
+                      setWhatsappNumber('');
+                      setUpdateCustomerPhone(false);
+                      setShowCustomerDropdown(false);
+                      setHighlightedCustomerIndex(-1);
+                    }}
+                    title="Deselect Customer"
+                    className="p-1 text-zinc-400 hover:text-danger hover:bg-white rounded-lg transition"
+                  >
+                    <span className="material-symbols-outlined text-[18px]">close</span>
+                  </button>
                 </div>
               </div>
             ) : isAddingCustomer ? (
@@ -635,7 +844,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
                 </div>
               </form>
             ) : (
-              <div className="relative">
+              <div className="relative customer-suggestion-container">
                 <div className="flex gap-2">
                   <div className="relative flex-1">
                     <span className="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted text-[16px]">
@@ -644,69 +853,146 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
                     <input
                       type="text"
                       value={customerSearch}
-                      onChange={(e) => {
-                        setCustomerSearch(e.target.value);
-                        setShowCustomerDropdown(true);
+                      onChange={(e) => handleCustomerSearchChange(e.target.value)}
+                      onFocus={() => {
+                        if (customerSearch.trim().length >= 1) setShowCustomerDropdown(true);
                       }}
-                      onFocus={() => setShowCustomerDropdown(true)}
-                      placeholder="Search existing customer by name or phone..."
-                      className="w-full pl-8 pr-3 py-2 text-xs bg-light-background border border-border rounded-lg text-text-primary focus:outline-none focus:border-primary focus:bg-white transition"
+                      onKeyDown={handleCustomerKeyDown}
+                      placeholder="Type customer name or search by phone..."
+                      className="w-full pl-8 pr-8 py-2 text-xs bg-light-background border border-border rounded-lg text-text-primary focus:outline-none focus:border-primary focus:bg-white transition"
                     />
+                    {customerSearch && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCustomerSearch('');
+                          setSelectedCustomer(null);
+                          setShowCustomerDropdown(false);
+                          setHighlightedCustomerIndex(-1);
+                        }}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 p-0.5"
+                      >
+                        <span className="material-symbols-outlined text-[14px]">cancel</span>
+                      </button>
+                    )}
                   </div>
                   <button
                     type="button"
-                    onClick={() => setIsAddingCustomer(true)}
-                    className="px-3 py-2 bg-white hover:bg-light-background text-primary border border-primary/30 rounded-lg text-xs font-semibold flex items-center gap-1 transition"
+                    onClick={() => {
+                      setNewCustName(customerSearch.trim());
+                      setIsAddingCustomer(true);
+                      setShowCustomerDropdown(false);
+                    }}
+                    className="px-3 py-2 bg-white hover:bg-light-background text-primary border border-primary/30 rounded-lg text-xs font-semibold flex items-center gap-1 transition shrink-0"
                   >
                     <span className="material-symbols-outlined text-[16px]">person_add</span>
-                    <span>+ New</span>
+                    <span className="hidden sm:inline">+ New Customer</span>
+                    <span className="sm:hidden">+ New</span>
                   </button>
                 </div>
 
-                {/* Autocomplete Dropdown */}
-                {showCustomerDropdown && (
-                  <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-border rounded-lg shadow-lg z-20 max-h-48 overflow-y-auto divide-y divide-border-subtle">
+                {/* Smart Customer Suggestions Dropdown */}
+                {showCustomerDropdown && customerSearch.trim().length >= 1 && (
+                  <div
+                    className="absolute left-0 right-0 top-full mt-1 bg-white border border-border rounded-lg shadow-2xl z-50 max-h-56 overflow-y-auto divide-y divide-border-subtle"
+                    onMouseDown={(e) => e.preventDefault()}
+                  >
                     <div
                       onClick={() => {
                         setSelectedCustomer(null);
+                        setCustomerSearch('');
                         setShowCustomerDropdown(false);
                       }}
                       className="p-2.5 text-xs hover:bg-light-background cursor-pointer flex items-center justify-between"
                     >
-                      <span className="font-semibold text-text-primary">Walk-in Customer (Default)</span>
+                      <div className="flex items-center gap-2">
+                        <span className="material-symbols-outlined text-[16px] text-zinc-400">store</span>
+                        <span className="font-semibold text-text-primary">Walk-in Customer (Default)</span>
+                      </div>
                       <span className="text-[10px] text-text-muted font-sans">Cash / Direct Sale</span>
                     </div>
-                    {filteredCustomers.map((cust) => (
-                      <div
-                        key={cust.id}
-                        onClick={() => {
-                          setSelectedCustomer(cust);
-                          setShowCustomerDropdown(false);
-                          setCustomerSearch('');
-                        }}
-                        className="p-2.5 text-xs hover:bg-light-background cursor-pointer flex items-center justify-between"
-                      >
-                        <div>
-                          <div className="font-bold text-text-primary">{cust.name}</div>
-                          {cust.phone && <div className="text-[10px] text-text-muted font-mono">{cust.phone}</div>}
+
+                    {filteredCustomers.map((cust, sIdx) => {
+                      const isHighlighted = highlightedCustomerIndex === sIdx;
+                      const hasUdhaar = Number(cust.current_balance) > 0;
+                      return (
+                        <div
+                          key={cust.id}
+                          onClick={() => handleSelectCustomer(cust)}
+                          onMouseEnter={() => setHighlightedCustomerIndex(sIdx)}
+                          className={`p-2.5 text-xs cursor-pointer flex items-center justify-between transition ${
+                            isHighlighted ? 'bg-blue-50 text-blue-900 font-medium' : 'hover:bg-zinc-50 text-zinc-800'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 truncate mr-2">
+                            <div
+                              className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
+                                isHighlighted ? 'bg-primary text-white' : 'bg-zinc-100 text-zinc-600'
+                              }`}
+                            >
+                              <span className="material-symbols-outlined text-[15px]">person</span>
+                            </div>
+                            <div className="truncate">
+                              <div className="font-bold text-text-primary truncate">
+                                {highlightMatch(cust.name, customerSearch)}
+                              </div>
+                              <div className="text-[11px] text-text-muted flex items-center gap-2 font-mono">
+                                {cust.phone ? (
+                                  <span>Ph: {highlightMatch(cust.phone, customerSearch)}</span>
+                                ) : (
+                                  <span className="italic font-sans text-[10px]">No phone</span>
+                                )}
+                                {cust.address && (
+                                  <span className="truncate max-w-[120px] font-sans">· {cust.address}</span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="shrink-0 text-right">
+                            {hasUdhaar ? (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 whitespace-nowrap">
+                                Due: ₹{Number(cust.current_balance).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                              </span>
+                            ) : (
+                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 whitespace-nowrap">
+                                Clear
+                              </span>
+                            )}
+                          </div>
                         </div>
-                        <span className="material-symbols-outlined text-text-muted text-[16px]">chevron_right</span>
-                      </div>
-                    ))}
-                    {filteredCustomers.length === 0 && customerSearch && (
+                      );
+                    })}
+
+                    {filteredCustomers.length === 0 && (
                       <div className="p-3 text-center text-xs text-text-muted">
-                        No customer found matching "{customerSearch}".{' '}
+                        <div>No existing customer found matching "{customerSearch}".</div>
                         <button
                           type="button"
                           onClick={() => {
-                            setNewCustName(customerSearch);
+                            setNewCustName(customerSearch.trim());
                             setIsAddingCustomer(true);
                             setShowCustomerDropdown(false);
                           }}
-                          className="text-primary font-bold hover:underline"
+                          className="mt-1.5 inline-flex items-center gap-1 text-primary font-bold hover:underline"
                         >
-                          Add as new customer?
+                          <span className="material-symbols-outlined text-[15px]">person_add</span>
+                          <span>Add "{customerSearch.trim()}" as new customer</span>
                         </button>
+                      </div>
+                    )}
+
+                    {filteredCustomers.length > 0 && (
+                      <div
+                        onClick={() => {
+                          setNewCustName(customerSearch.trim());
+                          setIsAddingCustomer(true);
+                          setShowCustomerDropdown(false);
+                        }}
+                        className="p-2 bg-light-background hover:bg-zinc-100 cursor-pointer text-xs text-primary font-semibold flex items-center justify-center gap-1.5 border-t border-border-subtle"
+                      >
+                        <span className="material-symbols-outlined text-[15px]">add_circle</span>
+                        <span>Add "{customerSearch.trim()}" as new customer instead</span>
                       </div>
                     )}
                   </div>
