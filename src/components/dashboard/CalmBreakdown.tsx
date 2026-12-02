@@ -1,8 +1,12 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, lazy, Suspense } from 'react';
 import { supabase } from '../../lib/supabase';
+import { emitCacheInvalidation } from '../../lib/appCache';
 import { getTodayIST } from '../../utils/dateRangeUtils';
-import { CollectionReceiptModal } from '../collections/CollectionReceiptModal';
 import type { PaymentBreakdown, PaymentMode, PersistedCollectionResult, ShopSettings } from '../../types';
+
+const CollectionReceiptModal = lazy(() =>
+  import('../collections/CollectionReceiptModal').then((m) => ({ default: m.CollectionReceiptModal }))
+);
 
 export interface DebtorCustomer {
   customer_id: string;
@@ -18,7 +22,7 @@ interface CalmBreakdownProps {
   onCollectionSuccess?: () => void;
 }
 
-export const CalmBreakdown: React.FC<CalmBreakdownProps> = ({
+export const CalmBreakdown: React.FC<CalmBreakdownProps> = React.memo(({
   data,
   debtorCustomers = [],
   shopSettings,
@@ -112,6 +116,8 @@ export const CalmBreakdown: React.FC<CalmBreakdownProps> = ({
       setQuickAmount('');
       setQuickMode('cash');
 
+      emitCacheInvalidation('collection_mutated');
+
       if (onCollectionSuccess) {
         onCollectionSuccess();
       }
@@ -190,10 +196,10 @@ export const CalmBreakdown: React.FC<CalmBreakdownProps> = ({
             <div className="flex items-center justify-between mb-1">
               <h3 className="font-semibold text-xs sm:text-sm text-cm-text flex items-center gap-1.5">
                 <span className="material-symbols-outlined text-cm-badge-paid-text text-[17px]">payments</span>
-                Collect Udhaar Payment
+                Collect Credit Payment
               </h3>
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-cm-pill bg-cm-badge-neutral-bg text-cm-badge-neutral-text">
-                Khata Entry
+                Ledger Entry
               </span>
             </div>
             <p className="text-xs text-cm-text-muted mb-3">
@@ -349,13 +355,15 @@ export const CalmBreakdown: React.FC<CalmBreakdownProps> = ({
 
       {/* Optional Collection Thermal Receipt Modal */}
       {receiptResult && (
-        <CollectionReceiptModal
-          collection={receiptResult}
-          shopSettings={shopSettings}
-          isOpen={Boolean(receiptResult)}
-          onClose={() => setReceiptResult(null)}
-        />
+        <Suspense fallback={null}>
+          <CollectionReceiptModal
+            collection={receiptResult}
+            shopSettings={shopSettings}
+            isOpen={Boolean(receiptResult)}
+            onClose={() => setReceiptResult(null)}
+          />
+        </Suspense>
       )}
     </>
   );
-};
+});

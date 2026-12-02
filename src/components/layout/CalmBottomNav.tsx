@@ -6,17 +6,19 @@ interface CalmBottomNavProps {
   onNewBillClick: () => void;
 }
 
-export const CalmBottomNav: React.FC<CalmBottomNavProps> = ({
+export const CalmBottomNav: React.FC<CalmBottomNavProps> = React.memo(({
   currentTab,
   onTabChange,
   onNewBillClick,
 }) => {
   return (
     <nav className="lg:hidden fixed bottom-0 inset-x-0 bg-cm-surface/95 backdrop-blur-md border-t border-cm-border z-40 px-1 sm:px-2 pt-1 pb-[max(0.35rem,env(safe-area-inset-bottom))] shadow-cm-sheet select-none">
-      <div className="flex items-center justify-between max-w-lg mx-auto">
+      <div className="grid grid-cols-7 items-center max-w-lg mx-auto">
+        {/* Left 3 Items */}
         <button
+          type="button"
           onClick={() => onTabChange('dashboard')}
-          className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 transition ${
+          className={`min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 transition ${
             currentTab === 'dashboard' ? 'text-cm-text font-bold' : 'text-cm-text-muted hover:text-cm-text'
           }`}
         >
@@ -25,8 +27,9 @@ export const CalmBottomNav: React.FC<CalmBottomNavProps> = ({
         </button>
 
         <button
+          type="button"
           onClick={() => onTabChange('register')}
-          className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 transition ${
+          className={`min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 transition ${
             currentTab === 'register' ? 'text-cm-text font-bold' : 'text-cm-text-muted hover:text-cm-text'
           }`}
         >
@@ -34,20 +37,10 @@ export const CalmBottomNav: React.FC<CalmBottomNavProps> = ({
           <span className="text-[9px] sm:text-[10px] w-full text-center truncate px-0.5">Register</span>
         </button>
 
-        {/* Center Prominent New Bill Action */}
-        <div className="px-1 shrink-0">
-          <button
-            onClick={onNewBillClick}
-            className="-mt-5 w-11 h-11 rounded-full bg-cm-primary hover:bg-cm-primary-hover active:scale-95 text-white shadow-lg ring-4 ring-cm-surface flex items-center justify-center transition"
-            title="Create New Bill (F2)"
-          >
-            <span className="material-symbols-outlined text-[22px]">add</span>
-          </button>
-        </div>
-
         <button
+          type="button"
           onClick={() => onTabChange('customers')}
-          className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 transition ${
+          className={`min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 transition ${
             currentTab === 'customers' ? 'text-cm-text font-bold' : 'text-cm-text-muted hover:text-cm-text'
           }`}
         >
@@ -55,19 +48,35 @@ export const CalmBottomNav: React.FC<CalmBottomNavProps> = ({
           <span className="text-[9px] sm:text-[10px] w-full text-center truncate px-0.5">Customers</span>
         </button>
 
+        {/* Exact Center Prominent New Bill (+) Action */}
+        <div className="flex items-center justify-center">
+          <button
+            type="button"
+            onClick={onNewBillClick}
+            className="-mt-5 w-11 h-11 rounded-full bg-cm-primary hover:bg-cm-primary-hover active:scale-95 text-white shadow-lg ring-4 ring-cm-surface flex items-center justify-center transition shrink-0"
+            title="Create New Bill (F2)"
+            aria-label="Create New Bill"
+          >
+            <span className="material-symbols-outlined text-[22px]">add</span>
+          </button>
+        </div>
+
+        {/* Right 3 Items */}
         <button
+          type="button"
           onClick={() => onTabChange('khata')}
-          className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 transition ${
+          className={`min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 transition ${
             currentTab === 'khata' ? 'text-cm-badge-critical-text font-bold' : 'text-cm-text-muted hover:text-cm-text'
           }`}
         >
           <span className="material-symbols-outlined text-[19px]">menu_book</span>
-          <span className="text-[9px] sm:text-[10px] w-full text-center truncate px-0.5">Udhaar</span>
+          <span className="text-[9px] sm:text-[10px] w-full text-center truncate px-0.5">Credit</span>
         </button>
 
         <button
+          type="button"
           onClick={() => onTabChange('products')}
-          className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 transition ${
+          className={`min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 transition ${
             currentTab === 'products' ? 'text-cm-text font-bold' : 'text-cm-text-muted hover:text-cm-text'
           }`}
         >
@@ -76,8 +85,9 @@ export const CalmBottomNav: React.FC<CalmBottomNavProps> = ({
         </button>
 
         <button
+          type="button"
           onClick={() => onTabChange('settings')}
-          className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 transition ${
+          className={`min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 transition ${
             currentTab === 'settings' || currentTab === 'users' ? 'text-cm-text font-bold' : 'text-cm-text-muted hover:text-cm-text'
           }`}
         >
@@ -87,4 +97,4 @@ export const CalmBottomNav: React.FC<CalmBottomNavProps> = ({
       </div>
     </nav>
   );
-};
+});

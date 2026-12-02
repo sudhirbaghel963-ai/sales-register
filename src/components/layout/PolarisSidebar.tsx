@@ -11,7 +11,7 @@ export const PolarisSidebar: React.FC<PolarisSidebarProps> = ({ currentTab, onTa
     { id: 'pos', label: 'POS Billing', icon: 'point_of_sale', badge: 'F2' },
     { id: 'register', label: 'Orders & Register', icon: 'receipt_long' },
     { id: 'customers', label: 'Customers', icon: 'group' },
-    { id: 'khata', label: 'Udhaar Khata', icon: 'menu_book', badge: 'Udhaar' },
+    { id: 'khata', label: 'Credit Ledger', icon: 'menu_book', badge: 'Credit' },
     { id: 'collections', label: 'Debt Collections', icon: 'price_check' },
     { id: 'products', label: 'Products', icon: 'inventory_2' },
   ];
@@ -51,7 +51,7 @@ export const PolarisSidebar: React.FC<PolarisSidebarProps> = ({ currentTab, onTa
                 {item.badge && (
                   <span
                     className={`text-[10px] px-1.5 py-0.2 rounded font-semibold tracking-tight ${
-                      item.badge === 'Udhaar'
+                      item.badge === 'Credit'
                         ? 'bg-polaris-critical-subtle text-polaris-critical'
                         : 'bg-zinc-200 text-zinc-700'
                     }`}

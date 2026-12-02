@@ -1,9 +1,16 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { supabase } from '../../lib/supabase';
+import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
+import { getProductsCatalog, subscribeCacheInvalidation } from '../../lib/appCache';
 import type { Product } from '../../types';
-import { ProductModal } from './ProductModal';
 
-export const ProductsScreen: React.FC = () => {
+const ProductModal = lazy(() =>
+  import('./ProductModal').then((m) => ({ default: m.ProductModal }))
+);
+
+interface ProductsScreenProps {
+  isActive?: boolean;
+}
+
+export const ProductsScreen: React.FC<ProductsScreenProps> = ({ isActive = true }) => {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -17,18 +24,21 @@ export const ProductsScreen: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [productToEdit, setProductToEdit] = useState<Product | null>(null);
 
-  const loadProducts = useCallback(async () => {
+  const isActiveRef = useRef(isActive);
+  isActiveRef.current = isActive;
+  const needsRefreshRef = useRef(false);
+
+  const loadProducts = useCallback(async (force = false) => {
     try {
       setLoading(true);
       setError(null);
+      needsRefreshRef.current = false;
 
-      const { data, error: err } = await supabase
-        .from('products')
-        .select('*')
-        .order('created_at', { ascending: false });
-
-      if (err) throw err;
-      setProducts(data || []);
+      const data = await getProductsCatalog(force);
+      const sorted = [...data].sort((a, b) =>
+        String(b.created_at || '').localeCompare(String(a.created_at || ''))
+      );
+      setProducts(sorted);
     } catch (err: any) {
       console.error('Failed to load products:', err);
       setError(err.message || 'Failed to load products.');
@@ -39,7 +49,25 @@ export const ProductsScreen: React.FC = () => {
 
   useEffect(() => {
     loadProducts();
+
+    const unsub = subscribeCacheInvalidation((scopes) => {
+      if (scopes.has('products') || scopes.has('bills') || scopes.has('all')) {
+        if (isActiveRef.current) {
+          loadProducts(false);
+        } else {
+          needsRefreshRef.current = true;
+        }
+      }
+    });
+
+    return unsub;
   }, [loadProducts]);
+
+  useEffect(() => {
+    if (isActive && needsRefreshRef.current) {
+      loadProducts(false);
+    }
+  }, [isActive, loadProducts]);
 
   // Format Date Added helper
   const formatDateAdded = (dateStr?: string) => {
@@ -100,7 +128,7 @@ export const ProductsScreen: React.FC = () => {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={loadProducts}
+            onClick={() => loadProducts(true)}
             disabled={loading}
             className="p-2 text-text-muted hover:text-text-primary hover:bg-zinc-100 rounded-lg border border-border transition flex items-center justify-center"
             title="Refresh products list"
@@ -161,7 +189,7 @@ export const ProductsScreen: React.FC = () => {
             <span className="material-symbols-outlined text-[18px]">error</span>
             <span>{error}</span>
           </div>
-          <button type="button" onClick={loadProducts} className="underline font-bold hover:text-red-900">
+          <button type="button" onClick={() => loadProducts(true)} className="underline font-bold hover:text-red-900">
             Retry
           </button>
         </div>
@@ -309,16 +337,18 @@ export const ProductsScreen: React.FC = () => {
 
       {/* Add / Edit Product Modal */}
       {isModalOpen && (
-        <ProductModal
-          isOpen={true}
-          productToEdit={productToEdit}
-          existingProducts={products}
-          onClose={() => {
-            setIsModalOpen(false);
-            setProductToEdit(null);
-          }}
-          onSuccess={loadProducts}
-        />
+        <Suspense fallback={null}>
+          <ProductModal
+            isOpen={true}
+            productToEdit={productToEdit}
+            existingProducts={products}
+            onClose={() => {
+              setIsModalOpen(false);
+              setProductToEdit(null);
+            }}
+            onSuccess={() => loadProducts(true)}
+          />
+        </Suspense>
       )}
     </div>
   );

@@ -45,7 +45,7 @@ export const PolarisMetrics: React.FC<PolarisMetricsProps> = ({ stats }) => {
       {/* 3. Udhaar Recoveries */}
       <div className="bg-polaris-surface border border-polaris-border rounded-xl p-4 shadow-polaris-card hover:shadow-polaris-card-hover transition">
         <div className="flex items-center justify-between text-xs text-polaris-text-subdued font-medium mb-1">
-          <span>Udhaar Collections</span>
+          <span>Credit Collections</span>
           <span className="text-[11px] font-semibold text-polaris-info bg-polaris-info-subtle px-1.5 py-0.5 rounded">
             Debt Recovery
           </span>
@@ -64,7 +64,7 @@ export const PolarisMetrics: React.FC<PolarisMetricsProps> = ({ stats }) => {
         <div className="flex items-center justify-between text-xs text-polaris-text-subdued font-medium mb-1">
           <span className="text-polaris-critical font-semibold">Total Market Debt</span>
           <span className="text-[11px] font-semibold text-polaris-critical bg-polaris-critical-subtle px-1.5 py-0.5 rounded">
-            Udhaar Due
+            Credit Due
           </span>
         </div>
         <div className="font-mono text-xl sm:text-2xl font-bold text-polaris-critical tracking-tight">

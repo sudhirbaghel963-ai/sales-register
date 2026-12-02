@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { supabase } from '../../lib/supabase';
+import { emitCacheInvalidation } from '../../lib/appCache';
 import type { CustomerWithStats, PaymentMode } from '../../types';
 
 interface RefundModalProps {
@@ -71,6 +72,7 @@ export const RefundModal: React.FC<RefundModalProps> = ({
         throw new Error(rpcErr.message || 'Failed to record refund.');
       }
 
+      emitCacheInvalidation('collection_mutated');
       onSuccess();
       onClose();
     } catch (err: any) {

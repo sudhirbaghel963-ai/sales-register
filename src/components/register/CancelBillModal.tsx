@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { supabase } from '../../lib/supabase';
+import { emitCacheInvalidation } from '../../lib/appCache';
 import type { BillWithDetails } from '../../types';
+import { formatPaymentModeUpper } from '../../utils/paymentModeUtils';
 
 interface CancelBillModalProps {
   bill: BillWithDetails;
@@ -42,6 +44,7 @@ export const CancelBillModal: React.FC<CancelBillModalProps> = ({
         throw new Error(rpcError.message || 'Failed to cancel bill.');
       }
 
+      emitCacheInvalidation('bill_mutated');
       onSuccess();
       onClose();
     } catch (err: any) {
@@ -101,22 +104,22 @@ export const CancelBillModal: React.FC<CancelBillModalProps> = ({
             </div>
             <div className="flex justify-between">
               <span className="text-text-muted">Payment Tender:</span>
-              <span className="font-semibold uppercase text-text-primary">{bill.payment_mode}</span>
+              <span className="font-semibold uppercase text-text-primary">{formatPaymentModeUpper(bill.payment_mode)}</span>
             </div>
           </div>
 
-          {/* Udhaar Specific Warning */}
+          {/* Credit Specific Warning */}
           {isUdhaar && (
             <div className="p-3 bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-lg flex items-start gap-2">
               <span className="material-symbols-outlined text-[18px] shrink-0 text-amber-600">warning</span>
               <div>
-                <p className="font-semibold">Udhaar Ledger Reversal</p>
+                <p className="font-semibold">Credit Ledger Reversal</p>
                 <p className="text-[11px] mt-0.5 text-amber-700">
                   This bill was sold on credit. Cancelling will automatically record a credit reversal of{' '}
                   <span className="font-bold">
                     ₹{Number(bill.total_amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                   </span>{' '}
-                  in the customer&apos;s digital khata.
+                  in the customer&apos;s digital ledger.
                 </p>
               </div>
             </div>

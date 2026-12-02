@@ -350,7 +350,7 @@ async function runPhase8FinalTests() {
     const manifestRaw = fs.readFileSync(manifestPath, 'utf-8');
     const manifestJson = JSON.parse(manifestRaw);
     assert(
-      manifestJson.name === 'Sales Register & Digital Khata' &&
+      manifestJson.name === 'Sales Register & Digital Ledger' &&
         manifestJson.display === 'standalone' &&
         manifestJson.theme_color === '#2563EB',
       'Test 28: Web manifest JSON validated with standalone display and #2563EB theme color'

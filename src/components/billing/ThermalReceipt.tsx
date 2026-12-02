@@ -4,9 +4,8 @@ import {
   validateIndianPhone,
   extractWhatsAppNumberFromNotes,
   cleanDisplayNotes,
-  shareBillPDF,
-  downloadBillPDF,
-} from '../../utils/billShareUtils';
+} from '../../utils/phoneNotesUtils';
+import { formatPaymentModeUpper } from '../../utils/paymentModeUtils';
 
 interface ThermalReceiptProps {
   bill: PersistedBillResult;
@@ -53,6 +52,7 @@ export const ThermalReceipt: React.FC<ThermalReceiptProps> = ({
 
     setIsSharing(true);
     try {
+      const { shareBillPDF } = await import('../../utils/billShareUtils');
       const result = await shareBillPDF(bill, validCleanPhone, shopSettings);
       if (result.success) {
         setShareStatus({
@@ -146,7 +146,7 @@ export const ThermalReceipt: React.FC<ThermalReceiptProps> = ({
             )}
             <div className="flex justify-between">
               <span className="text-zinc-600">Payment Tender:</span>
-              <span className="font-bold uppercase text-black">{bill.payment_mode}</span>
+              <span className="font-bold uppercase text-black">{formatPaymentModeUpper(bill.payment_mode)}</span>
             </div>
           </div>
 
@@ -269,7 +269,10 @@ export const ThermalReceipt: React.FC<ThermalReceiptProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => downloadBillPDF(bill, shopSettings)}
+                onClick={async () => {
+                  const { downloadBillPDF } = await import('../../utils/billShareUtils');
+                  downloadBillPDF(bill, shopSettings);
+                }}
                 title="Download PDF Bill Receipt"
                 className="px-3 py-2 bg-white hover:bg-zinc-100 text-zinc-700 border border-zinc-200 rounded-lg shadow-xs transition flex items-center justify-center gap-1 text-xs font-semibold"
               >

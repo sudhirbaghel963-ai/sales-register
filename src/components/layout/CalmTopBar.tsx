@@ -1,12 +1,15 @@
-import React, { useState } from 'react';
+import React, { useState, lazy, Suspense } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { UserManagementModal } from '../auth/UserManagementModal';
+
+const UserManagementModal = lazy(() =>
+  import('../auth/UserManagementModal').then((m) => ({ default: m.UserManagementModal }))
+);
 
 interface CalmTopBarProps {
   onNewBillClick: () => void;
 }
 
-export const CalmTopBar: React.FC<CalmTopBarProps> = ({ onNewBillClick }) => {
+export const CalmTopBar: React.FC<CalmTopBarProps> = React.memo(({ onNewBillClick }) => {
   const { profile, isAdmin, signOut } = useAuth();
   const [isUserModalOpen, setIsUserModalOpen] = useState(false);
   const [searchVal, setSearchVal] = useState('');
@@ -19,6 +22,9 @@ export const CalmTopBar: React.FC<CalmTopBarProps> = ({ onNewBillClick }) => {
           <img
             src="/logo.png"
             alt="Logo"
+            width={28}
+            height={28}
+            decoding="async"
             className="w-7 h-7 rounded-cm-input object-cover shadow-cm-subtle shrink-0 border border-cm-border"
           />
           <div className="min-w-0">
@@ -27,7 +33,7 @@ export const CalmTopBar: React.FC<CalmTopBarProps> = ({ onNewBillClick }) => {
               <span className="w-1.5 h-1.5 rounded-full bg-cm-badge-paid-text shrink-0" title="Online Live Sync Active"></span>
             </div>
             <div className="text-[9px] sm:text-[10px] text-cm-text-muted leading-none hidden xs:block truncate">
-              Sales Register &amp; Khata
+              Sales Register &amp; Ledger
             </div>
           </div>
         </div>
@@ -89,7 +95,11 @@ export const CalmTopBar: React.FC<CalmTopBarProps> = ({ onNewBillClick }) => {
         </div>
       </header>
 
-      <UserManagementModal isOpen={isUserModalOpen} onClose={() => setIsUserModalOpen(false)} />
+      {isUserModalOpen && (
+        <Suspense fallback={null}>
+          <UserManagementModal isOpen={isUserModalOpen} onClose={() => setIsUserModalOpen(false)} />
+        </Suspense>
+      )}
     </>
   );
-};
+});

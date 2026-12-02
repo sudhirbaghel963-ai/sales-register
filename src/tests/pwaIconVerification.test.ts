@@ -20,7 +20,7 @@ async function runIconVerification() {
   assert(fs.existsSync(manifestPath), 'manifest.json exists');
 
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
-  assert(manifest.name === 'Sales Register & Digital Khata', 'Manifest preserves app name');
+  assert(manifest.name === 'Sales Register & Digital Ledger', 'Manifest preserves localized app name');
   assert(manifest.short_name === 'Sales Register', 'Manifest preserves short name');
   assert(manifest.theme_color === '#2563EB', 'Manifest preserves theme color (#2563EB)');
   assert(manifest.background_color === '#F8FAFC', 'Manifest preserves background color (#F8FAFC)');

@@ -1,11 +1,23 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { supabase } from '../../lib/supabase';
 import type { CustomerWithStats, CustomerLedgerEntry, BillWithDetails, ShopSettings } from '../../types';
-import { BillDetailModal } from '../register/BillDetailModal';
-import { CustomerModal } from './CustomerModal';
-import { CollectPaymentModal } from '../collections/CollectPaymentModal';
-import { ReverseCollectionModal } from '../collections/ReverseCollectionModal';
-import { RefundModal } from '../collections/RefundModal';
+import { formatPaymentModeUpper } from '../../utils/paymentModeUtils';
+
+const BillDetailModal = lazy(() =>
+  import('../register/BillDetailModal').then((m) => ({ default: m.BillDetailModal }))
+);
+const CustomerModal = lazy(() =>
+  import('./CustomerModal').then((m) => ({ default: m.CustomerModal }))
+);
+const CollectPaymentModal = lazy(() =>
+  import('../collections/CollectPaymentModal').then((m) => ({ default: m.CollectPaymentModal }))
+);
+const ReverseCollectionModal = lazy(() =>
+  import('../collections/ReverseCollectionModal').then((m) => ({ default: m.ReverseCollectionModal }))
+);
+const RefundModal = lazy(() =>
+  import('../collections/RefundModal').then((m) => ({ default: m.RefundModal }))
+);
 
 interface CustomerDetailDrawerProps {
   customerId: string;
@@ -38,46 +50,75 @@ export const CustomerDetailDrawer: React.FC<CustomerDetailDrawerProps> = ({
   const [isRefundModalOpen, setIsRefundModalOpen] = useState(false);
   const [collectionToReverse, setCollectionToReverse] = useState<any | null>(null);
 
-  // Load Customer Profile, Ledger & Bills
+  // Load Customer Profile, Ledger & Bills in parallel
   const loadCustomerData = async () => {
     try {
       setLoading(true);
       setError(null);
 
-      // 1. Fetch customer master info
-      const { data: custData, error: custErr } = await supabase
-        .from('customers')
-        .select('*')
-        .eq('id', customerId)
-        .single();
+      const [custRes, balanceRes, billsRes, ledgerRes] = await Promise.all([
+        supabase
+          .from('customers')
+          .select('id, name, phone, address, is_active, created_at, updated_at')
+          .eq('id', customerId)
+          .single(),
+        supabase
+          .from('customer_balances')
+          .select('outstanding_balance')
+          .eq('customer_id', customerId)
+          .maybeSingle(),
+        supabase
+          .from('bills')
+          .select(`
+            id,
+            bill_number,
+            bill_date,
+            customer_id,
+            total_amount,
+            payment_mode,
+            status,
+            created_by,
+            cancelled_by,
+            cancelled_at,
+            cancellation_reason,
+            notes,
+            created_at,
+            updated_at,
+            customer:customers(id, name, phone, address),
+            created_by_profile:profiles!bills_created_by_fkey(full_name, username),
+            cancelled_by_profile:profiles!bills_cancelled_by_fkey(full_name, username),
+            bill_items(id, bill_id, product_id, product_name, unit, quantity, unit_price, total_price, sort_order)
+          `)
+          .eq('customer_id', customerId)
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('customer_ledger')
+          .select(`
+            id,
+            customer_id,
+            bill_id,
+            entry_type,
+            amount,
+            payment_mode,
+            entry_date,
+            recorded_by,
+            reference_ledger_id,
+            notes,
+            created_at,
+            bill:bills(id, bill_number, bill_date, total_amount, payment_mode, status),
+            recorded_by_profile:profiles!customer_ledger_recorded_by_fkey(full_name, username)
+          `)
+          .eq('customer_id', customerId)
+          .order('created_at', { ascending: true }),
+      ]);
 
-      if (custErr) throw custErr;
+      if (custRes.error) throw custRes.error;
+      if (billsRes.error) throw billsRes.error;
+      if (ledgerRes.error) throw ledgerRes.error;
 
-      // 2. Fetch outstanding balance from customer_balances view
-      const { data: balanceData } = await supabase
-        .from('customer_balances')
-        .select('outstanding_balance')
-        .eq('customer_id', customerId)
-        .maybeSingle();
-
-      const outstanding = Number(balanceData?.outstanding_balance) || 0;
-
-      // 3. Fetch customer bills with items
-      const { data: billsData, error: billsErr } = await supabase
-        .from('bills')
-        .select(`
-          *,
-          customer:customers(id, name, phone, address),
-          created_by_profile:profiles!bills_created_by_fkey(full_name, username),
-          cancelled_by_profile:profiles!bills_cancelled_by_fkey(full_name, username),
-          bill_items(*)
-        `)
-        .eq('customer_id', customerId)
-        .order('created_at', { ascending: false });
-
-      if (billsErr) throw billsErr;
-
-      const bills = (billsData as BillWithDetails[]) || [];
+      const custData = custRes.data;
+      const outstanding = Number(balanceRes.data?.outstanding_balance) || 0;
+      const bills = (billsRes.data as unknown as BillWithDetails[]) || [];
 
       // Calculate financial statistics (excluding cancelled bills!)
       let totalPurchases = 0;
@@ -96,24 +137,11 @@ export const CustomerDetailDrawer: React.FC<CustomerDetailDrawerProps> = ({
         }
       });
 
-      // 4. Fetch customer ledger entries (sorted earliest to latest for running balance calculation)
-      const { data: ledgerData, error: ledgerErr } = await supabase
-        .from('customer_ledger')
-        .select(`
-          *,
-          bill:bills(id, bill_number, bill_date, total_amount, payment_mode, status),
-          recorded_by_profile:profiles!customer_ledger_recorded_by_fkey(full_name, username)
-        `)
-        .eq('customer_id', customerId)
-        .order('created_at', { ascending: true });
-
-      if (ledgerErr) throw ledgerErr;
-
       // Calculate running balance and total collections
       let running = 0;
       let totalCollections = 0;
 
-      const calculatedLedger: CustomerLedgerEntry[] = (ledgerData || []).map((entry) => {
+      const calculatedLedger: CustomerLedgerEntry[] = (ledgerRes.data || []).map((entry: any) => {
         const amt = Number(entry.amount) || 0;
         if (
           entry.entry_type === 'debit_sale' ||
@@ -301,7 +329,7 @@ export const CustomerDetailDrawer: React.FC<CustomerDetailDrawerProps> = ({
               {/* Outstanding Balance */}
               <div className="bg-white border border-border p-3 rounded-xl shadow-xs">
                 <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider">
-                  Khata Balance
+                  Outstanding Balance
                 </span>
                 <div
                   className={`text-base font-extrabold font-mono mt-0.5 ${
@@ -337,7 +365,7 @@ export const CustomerDetailDrawer: React.FC<CustomerDetailDrawerProps> = ({
               {/* Total Udhaar Sales */}
               <div className="bg-white border border-border p-3 rounded-xl shadow-xs">
                 <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider">
-                  Total Udhaar
+                  Total Credit Sales
                 </span>
                 <div className="text-base font-extrabold font-mono text-text-primary mt-0.5">
                   {formatINR(customer.total_udhaar)}
@@ -362,7 +390,7 @@ export const CustomerDetailDrawer: React.FC<CustomerDetailDrawerProps> = ({
               <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-center justify-between gap-3 shadow-xs">
                 <div>
                   <span className="text-[10px] font-bold text-amber-800 uppercase tracking-wider block">
-                    Pending Khata Recovery
+                    Pending Credit Recovery
                   </span>
                   <span className="font-mono font-bold text-sm text-amber-900">
                     ₹{customer.outstanding_balance.toLocaleString('en-IN', { minimumFractionDigits: 2 })} Due
@@ -409,7 +437,7 @@ export const CustomerDetailDrawer: React.FC<CustomerDetailDrawerProps> = ({
                 }`}
               >
                 <span className="material-symbols-outlined text-[16px]">account_balance_wallet</span>
-                <span>Khata Ledger Entries ({ledgerEntries.length})</span>
+                <span>Credit Ledger Entries ({ledgerEntries.length})</span>
               </button>
 
               <button
@@ -425,7 +453,7 @@ export const CustomerDetailDrawer: React.FC<CustomerDetailDrawerProps> = ({
               </button>
             </div>
 
-            {/* Tab 1: Khata Ledger History */}
+            {/* Tab 1: Credit Ledger History */}
             {activeTab === 'ledger' && (
               <div className="space-y-2">
                 {ledgerEntries.length === 0 ? (
@@ -433,7 +461,7 @@ export const CustomerDetailDrawer: React.FC<CustomerDetailDrawerProps> = ({
                     <span className="material-symbols-outlined text-3xl mb-1 text-zinc-400">
                       receipt
                     </span>
-                    <p className="text-xs">No Khata credit or collection entries recorded yet.</p>
+                    <p className="text-xs">No credit or collection entries recorded yet.</p>
                   </div>
                 ) : (
                   <div className="border border-border rounded-xl overflow-hidden shadow-xs">
@@ -507,7 +535,7 @@ export const CustomerDetailDrawer: React.FC<CustomerDetailDrawerProps> = ({
                                   </button>
                                 ) : (
                                   <span className="text-zinc-500 text-[10px]">
-                                    {entry.notes ? entry.notes.slice(0, 20) : 'Khata Voucher'}
+                                    {entry.notes ? entry.notes.slice(0, 20) : 'Ledger Voucher'}
                                   </span>
                                 )}
                               </td>
@@ -599,7 +627,7 @@ export const CustomerDetailDrawer: React.FC<CustomerDetailDrawerProps> = ({
                                 {b.bill_items?.length || 0} item(s)
                               </td>
                               <td className="py-2.5 px-2 uppercase font-medium">
-                                {b.payment_mode}
+                                {formatPaymentModeUpper(b.payment_mode)}
                               </td>
                               <td
                                 className={`py-2.5 px-2 text-right font-mono font-bold ${
@@ -633,66 +661,76 @@ export const CustomerDetailDrawer: React.FC<CustomerDetailDrawerProps> = ({
 
         {/* Edit Customer Modal */}
         {isEditModalOpen && customer && (
-          <CustomerModal
-            isOpen={true}
-            customer={customer}
-            onClose={() => setIsEditModalOpen(false)}
-            onSuccess={() => {
-              loadCustomerData();
-              if (onCustomerUpdated) onCustomerUpdated();
-            }}
-          />
+          <Suspense fallback={null}>
+            <CustomerModal
+              isOpen={true}
+              customer={customer}
+              onClose={() => setIsEditModalOpen(false)}
+              onSuccess={() => {
+                loadCustomerData();
+                if (onCustomerUpdated) onCustomerUpdated();
+              }}
+            />
+          </Suspense>
         )}
 
         {/* Collect Payment Modal */}
         {isCollectModalOpen && customer && (
-          <CollectPaymentModal
-            isOpen={true}
-            preselectedCustomerId={customer.id}
-            onClose={() => setIsCollectModalOpen(false)}
-            onSuccess={() => {
-              loadCustomerData();
-              if (onCustomerUpdated) onCustomerUpdated();
-            }}
-            shopSettings={shopSettings}
-          />
+          <Suspense fallback={null}>
+            <CollectPaymentModal
+              isOpen={true}
+              preselectedCustomerId={customer.id}
+              onClose={() => setIsCollectModalOpen(false)}
+              onSuccess={() => {
+                loadCustomerData();
+                if (onCustomerUpdated) onCustomerUpdated();
+              }}
+              shopSettings={shopSettings}
+            />
+          </Suspense>
         )}
 
         {/* Issue Refund Modal */}
         {isRefundModalOpen && customer && (
-          <RefundModal
-            customer={customer}
-            isOpen={true}
-            onClose={() => setIsRefundModalOpen(false)}
-            onSuccess={() => {
-              loadCustomerData();
-              if (onCustomerUpdated) onCustomerUpdated();
-            }}
-          />
+          <Suspense fallback={null}>
+            <RefundModal
+              customer={customer}
+              isOpen={true}
+              onClose={() => setIsRefundModalOpen(false)}
+              onSuccess={() => {
+                loadCustomerData();
+                if (onCustomerUpdated) onCustomerUpdated();
+              }}
+            />
+          </Suspense>
         )}
 
         {/* Reverse Collection Modal */}
         {collectionToReverse && (
-          <ReverseCollectionModal
-            collection={collectionToReverse}
-            isOpen={true}
-            onClose={() => setCollectionToReverse(null)}
-            onSuccess={() => {
-              loadCustomerData();
-              if (onCustomerUpdated) onCustomerUpdated();
-            }}
-          />
+          <Suspense fallback={null}>
+            <ReverseCollectionModal
+              collection={collectionToReverse}
+              isOpen={true}
+              onClose={() => setCollectionToReverse(null)}
+              onSuccess={() => {
+                loadCustomerData();
+                if (onCustomerUpdated) onCustomerUpdated();
+              }}
+            />
+          </Suspense>
         )}
 
         {/* Related Bill Details Modal */}
         {selectedBillForDetail && (
-          <BillDetailModal
-            bill={selectedBillForDetail}
-            isOpen={true}
-            onClose={() => setSelectedBillForDetail(null)}
-            onEditClick={() => {}}
-            onCancelClick={() => {}}
-          />
+          <Suspense fallback={null}>
+            <BillDetailModal
+              bill={selectedBillForDetail}
+              isOpen={true}
+              onClose={() => setSelectedBillForDetail(null)}
+              onEditClick={() => {}}
+              onCancelClick={() => {}}
+            />
+          </Suspense>
         )}
       </div>
     </div>

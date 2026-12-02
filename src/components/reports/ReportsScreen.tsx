@@ -1,18 +1,17 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { supabase } from '../../lib/supabase';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { getAnalyticsSnapshot, subscribeCacheInvalidation } from '../../lib/appCache';
+import { formatPaymentModeUpper } from '../../utils/paymentModeUtils';
 import {
   type DatePreset,
   getTodayIST,
   getDateRangeFromPreset,
 } from '../../utils/dateRangeUtils';
-import {
-  exportSalesReportToExcel,
-  exportUdhaarReportToExcel,
-  exportCollectionReportToExcel,
-  exportProductSalesReportToExcel,
-} from '../../utils/excelExport';
 
-export const ReportsScreen: React.FC = () => {
+interface ReportsScreenProps {
+  isActive?: boolean;
+}
+
+export const ReportsScreen: React.FC<ReportsScreenProps> = ({ isActive = true }) => {
   const [activeReportTab, setActiveReportTab] = useState<'sales' | 'payment_mode' | 'udhaar' | 'collections' | 'products'>('sales');
 
   // Filters
@@ -44,31 +43,21 @@ export const ReportsScreen: React.FC = () => {
     return getDateRangeFromPreset(datePreset);
   }, [datePreset, customStart, customEnd, todayIST]);
 
-  const loadData = useCallback(async () => {
+  const isActiveRef = useRef(isActive);
+  isActiveRef.current = isActive;
+  const needsRefreshRef = useRef(false);
+
+  const loadData = useCallback(async (force = false) => {
     try {
       setLoading(true);
+      needsRefreshRef.current = false;
 
-      // Fetch all needed entities
-      const { data: bData } = await supabase
-        .from('bills')
-        .select('*, customer:customers(*), bill_items(*), created_by_profile:profiles!created_by(full_name)')
-        .order('bill_date', { ascending: false });
-
-      const { data: cData } = await supabase.from('customers').select('*').order('name');
-      const { data: balData } = await supabase.from('customer_balances').select('*');
-      const { data: lData } = await supabase
-        .from('customer_ledger')
-        .select('*, customer:customers(*), recorded_by_profile:profiles!recorded_by(full_name)')
-        .order('entry_date', { ascending: false });
-      const { data: biData } = await supabase
-        .from('bill_items')
-        .select('*, bill:bills(status, bill_date)');
-
-      setBills(bData || []);
-      setCustomers(cData || []);
-      setBalances(balData || []);
-      setLedgerEntries(lData || []);
-      setBillItems(biData || []);
+      const snapshot = await getAnalyticsSnapshot(force);
+      setBills(snapshot.bills);
+      setCustomers(snapshot.customers);
+      setBalances(snapshot.balances);
+      setLedgerEntries(snapshot.ledgerEntries);
+      setBillItems(snapshot.billItems);
     } catch (err: any) {
       console.error('Reports load exception:', err);
     } finally {
@@ -77,8 +66,26 @@ export const ReportsScreen: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    loadData();
+    loadData(false);
+
+    const unsub = subscribeCacheInvalidation((scopes) => {
+      if (scopes.has('bills') || scopes.has('ledger') || scopes.has('customers') || scopes.has('all')) {
+        if (isActiveRef.current) {
+          loadData(false);
+        } else {
+          needsRefreshRef.current = true;
+        }
+      }
+    });
+
+    return unsub;
   }, [loadData]);
+
+  useEffect(() => {
+    if (isActive && needsRefreshRef.current) {
+      loadData(false);
+    }
+  }, [isActive, loadData]);
 
   // Format INR
   const formatINR = (val: number) =>
@@ -279,7 +286,7 @@ export const ReportsScreen: React.FC = () => {
         </div>
 
         <button
-          onClick={loadData}
+          onClick={() => loadData(true)}
           disabled={loading}
           className="p-2 text-text-muted hover:text-text-primary hover:bg-zinc-100 rounded-lg border border-border transition flex items-center justify-center self-start sm:self-auto"
           title="Refresh database records"
@@ -295,7 +302,7 @@ export const ReportsScreen: React.FC = () => {
         {[
           { id: 'sales', label: 'Sales Register', icon: 'receipt_long' },
           { id: 'payment_mode', label: 'Payment Modes', icon: 'payments' },
-          { id: 'udhaar', label: 'Udhaar Khata Report', icon: 'menu_book' },
+          { id: 'udhaar', label: 'Credit Ledger Report', icon: 'menu_book' },
           { id: 'collections', label: 'Collections Register', icon: 'price_check' },
           { id: 'products', label: 'Product Sales Volume', icon: 'inventory_2' },
         ].map((tab) => (
@@ -357,17 +364,18 @@ export const ReportsScreen: React.FC = () => {
             />
           </div>
 
-          {/* Export Button */}
+          {/* Export Button (Lazy-loads SheetJS xlsx only when exporting) */}
           <button
-            onClick={() => {
+            onClick={async () => {
+              const excel = await import('../../utils/excelExport');
               if (activeReportTab === 'sales') {
-                exportSalesReportToExcel(filteredSalesData);
+                excel.exportSalesReportToExcel(filteredSalesData);
               } else if (activeReportTab === 'udhaar') {
-                exportUdhaarReportToExcel(filteredUdhaarData);
+                excel.exportUdhaarReportToExcel(filteredUdhaarData);
               } else if (activeReportTab === 'collections') {
-                exportCollectionReportToExcel(filteredCollectionsData);
+                excel.exportCollectionReportToExcel(filteredCollectionsData);
               } else if (activeReportTab === 'products') {
-                exportProductSalesReportToExcel(productSalesData);
+                excel.exportProductSalesReportToExcel(productSalesData);
               }
             }}
             className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-xs flex items-center gap-1.5 transition self-end md:self-auto shrink-0"
@@ -440,7 +448,7 @@ export const ReportsScreen: React.FC = () => {
                       <td className="py-2.5 px-4 font-mono font-bold text-text-primary">{b.bill_number}</td>
                       <td className="py-2.5 px-3 font-mono text-text-muted">{b.bill_date}</td>
                       <td className="py-2.5 px-3">{b.customer?.name || 'Walk-in Customer'}</td>
-                      <td className="py-2.5 px-3 font-semibold uppercase text-text-muted">{b.payment_mode}</td>
+                      <td className="py-2.5 px-3 font-semibold uppercase text-text-muted">{formatPaymentModeUpper(b.payment_mode)}</td>
                       <td className="py-2.5 px-3 text-right font-mono">{b.bill_items?.length || 1}</td>
                       <td className="py-2.5 px-4 text-right font-mono font-bold text-text-primary">
                         {formatINR(Number(b.total_amount))}
@@ -476,7 +484,7 @@ export const ReportsScreen: React.FC = () => {
               <tbody className="divide-y divide-border">
                 {paymentModeData.map((pm) => (
                   <tr key={pm.mode} className="hover:bg-zinc-50">
-                    <td className="py-3 px-4 font-bold uppercase text-text-primary">{pm.mode}</td>
+                    <td className="py-3 px-4 font-bold uppercase text-text-primary">{formatPaymentModeUpper(pm.mode)}</td>
                     <td className="py-3 px-4 text-center font-mono font-semibold">{pm.count} bills</td>
                     <td className="py-3 px-4 text-right font-mono font-bold text-text-primary">
                       {formatINR(pm.total)}
@@ -494,9 +502,9 @@ export const ReportsScreen: React.FC = () => {
                 <tr className="bg-light-background border-b border-border text-[11px] font-bold text-text-muted uppercase tracking-wider">
                   <th className="py-3 px-4">Customer Name</th>
                   <th className="py-3 px-3">Phone</th>
-                  <th className="py-3 px-3 text-right">Total Udhaar</th>
+                  <th className="py-3 px-3 text-right">Total Credit</th>
                   <th className="py-3 px-3 text-right">Total Collected</th>
-                  <th className="py-3 px-4 text-right">Outstanding Khata</th>
+                  <th className="py-3 px-4 text-right">Outstanding Balance</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -557,7 +565,7 @@ export const ReportsScreen: React.FC = () => {
                           {col.entry_date || col.created_at?.slice(0, 10)}
                         </td>
                         <td className="py-2.5 px-3 font-semibold">{col.customer?.name || 'Walk-in'}</td>
-                        <td className="py-2.5 px-3 uppercase text-text-muted">{col.payment_mode}</td>
+                        <td className="py-2.5 px-3 uppercase text-text-muted">{formatPaymentModeUpper(col.payment_mode)}</td>
                         <td className="py-2.5 px-4 text-right font-mono font-bold text-text-primary">
                           {formatINR(Number(col.amount))}
                         </td>

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
+import { getShopSettings, emitCacheInvalidation } from '../../lib/appCache';
 
 export const ShopSettingsScreen: React.FC = () => {
   const [loading, setLoading] = useState(true);
@@ -18,18 +19,12 @@ export const ShopSettingsScreen: React.FC = () => {
   // Field-level validation errors
   const [fieldErrors, setFieldErrors] = useState<{ [key: string]: string }>({});
 
-  const loadSettings = async () => {
+  const loadSettings = async (force = false) => {
     try {
       setLoading(true);
       setError(null);
 
-      const { data, error: err } = await supabase
-        .from('shop_settings')
-        .select('*')
-        .limit(1)
-        .maybeSingle();
-
-      if (err) throw err;
+      const data = await getShopSettings(force);
 
       if (data) {
         setShopName(data.shop_name || '');
@@ -132,6 +127,7 @@ export const ShopSettingsScreen: React.FC = () => {
         if (insertErr) throw insertErr;
       }
 
+      emitCacheInvalidation('settings_mutated');
       setSuccessMessage('Shop settings and receipt parameters updated successfully!');
       setTimeout(() => setSuccessMessage(null), 4000);
     } catch (err: any) {
@@ -159,7 +155,7 @@ export const ShopSettingsScreen: React.FC = () => {
         </div>
 
         <button
-          onClick={loadSettings}
+          onClick={() => loadSettings(true)}
           disabled={loading}
           className="p-2 text-text-muted hover:text-text-primary hover:bg-zinc-100 rounded-lg border border-border transition flex items-center justify-center self-start sm:self-auto"
           title="Reload settings"
@@ -184,7 +180,7 @@ export const ShopSettingsScreen: React.FC = () => {
             <span className="material-symbols-outlined text-[18px]">error</span>
             <span>{error}</span>
           </div>
-          <button onClick={loadSettings} className="underline font-bold hover:text-red-900">
+          <button onClick={() => loadSettings(true)} className="underline font-bold hover:text-red-900">
             Retry
           </button>
         </div>
@@ -350,7 +346,7 @@ export const ShopSettingsScreen: React.FC = () => {
             <div className="pt-4 border-t border-border flex items-center justify-end gap-3">
               <button
                 type="button"
-                onClick={loadSettings}
+                onClick={() => loadSettings(true)}
                 disabled={saving}
                 className="px-4 py-2 border border-border text-xs font-semibold rounded-lg hover:bg-zinc-100 transition text-text-muted hover:text-text-primary"
               >

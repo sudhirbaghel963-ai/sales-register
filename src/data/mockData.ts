@@ -12,7 +12,7 @@ export const mockKPIs: KPIStats = {
 export const mockPaymentBreakdown: PaymentBreakdown[] = [
   { mode: 'upi', label: 'UPI / QR', amount: 54200, percentage: 43.4, color: '#2563EB' },
   { mode: 'cash', label: 'Cash Drawer', amount: 38250, percentage: 30.6, color: '#059669' },
-  { mode: 'udhaar', label: 'Udhaar (Credit)', amount: 18400, percentage: 14.7, color: '#DC2626' },
+  { mode: 'udhaar', label: 'Credit (On Account)', amount: 18400, percentage: 14.7, color: '#DC2626' },
   { mode: 'card', label: 'Debit/Credit Card', amount: 8000, percentage: 6.4, color: '#6366F1' },
   { mode: 'bank_transfer', label: 'Bank / Cheque', amount: 6000, percentage: 4.8, color: '#D97706' },
 ];

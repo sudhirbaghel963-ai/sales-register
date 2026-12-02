@@ -1,13 +1,24 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { supabase } from '../../lib/supabase';
-import { ThermalReceipt } from './ThermalReceipt';
+import {
+  getCustomersWithBalances,
+  getProductsCatalog,
+  getShopSettings,
+  emitCacheInvalidation,
+  subscribeCacheInvalidation,
+} from '../../lib/appCache';
 import { SUPPORTED_UNITS } from '../../types';
 import type { Customer, Product, BillItemInput, PaymentMode, PersistedBillResult, ShopSettings } from '../../types';
-import { validateIndianPhone, encodeBillNotes } from '../../utils/billShareUtils';
+import { validateIndianPhone, encodeBillNotes } from '../../utils/phoneNotesUtils';
+
+const ThermalReceipt = lazy(() =>
+  import('./ThermalReceipt').then((m) => ({ default: m.ThermalReceipt }))
+);
 
 interface NewBillPOSProps {
   onBillCreated?: (billNumber: string) => void;
   onCancel?: () => void;
+  isActive?: boolean;
 }
 
 // Flipkart-style search highlight helper
@@ -31,7 +42,7 @@ function highlightMatch(text: string, query: string) {
   );
 }
 
-export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel }) => {
+export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel, isActive = true }) => {
   // --- Form State ---
   const [billDate, setBillDate] = useState<string>(() => {
     // Current date in IST (Asia/Kolkata) format YYYY-MM-DD
@@ -96,12 +107,64 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
   const [savedBill, setSavedBill] = useState<PersistedBillResult | null>(null);
   const [shopSettings, setShopSettings] = useState<ShopSettings | null>(null);
 
-  // Load existing customers, products, and shop settings on mount
-  useEffect(() => {
-    loadCustomers();
-    loadProducts();
-    loadShopSettings();
+  const isActiveRef = useRef(isActive);
+  isActiveRef.current = isActive;
+  const needsRefreshRef = useRef(false);
+
+  const loadCustomers = useCallback(async (force = false) => {
+    try {
+      const list = await getCustomersWithBalances(force);
+      setCustomers(list);
+    } catch (err) {
+      console.warn('Customer load skipped:', err);
+    }
   }, []);
+
+  const loadProducts = useCallback(async (force = false) => {
+    try {
+      const list = await getProductsCatalog(force);
+      setProducts(list);
+    } catch (err) {
+      console.warn('Product load skipped:', err);
+    }
+  }, []);
+
+  const loadShopSettings = useCallback(async (force = false) => {
+    try {
+      const data = await getShopSettings(force);
+      if (data) setShopSettings(data);
+    } catch (err) {
+      console.warn('Shop settings load skipped:', err);
+    }
+  }, []);
+
+  // Load existing customers, products, and shop settings in parallel (using shared cache)
+  useEffect(() => {
+    Promise.all([loadCustomers(), loadProducts(), loadShopSettings()]);
+
+    const unsub = subscribeCacheInvalidation((scopes) => {
+      if (scopes.has('settings')) {
+        loadShopSettings();
+      }
+      if (scopes.has('customers') || scopes.has('ledger') || scopes.has('products') || scopes.has('all')) {
+        if (isActiveRef.current) {
+          if (scopes.has('customers') || scopes.has('ledger') || scopes.has('all')) loadCustomers();
+          if (scopes.has('products') || scopes.has('all')) loadProducts();
+        } else {
+          needsRefreshRef.current = true;
+        }
+      }
+    });
+
+    return unsub;
+  }, [loadCustomers, loadProducts, loadShopSettings]);
+
+  useEffect(() => {
+    if (isActive && needsRefreshRef.current) {
+      needsRefreshRef.current = false;
+      Promise.all([loadCustomers(), loadProducts(), loadShopSettings()]);
+    }
+  }, [isActive, loadCustomers, loadProducts, loadShopSettings]);
 
   // Close suggestions dropdowns when clicking outside
   useEffect(() => {
@@ -117,32 +180,6 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
-
-  const loadCustomers = async () => {
-    try {
-      const [custRes, balRes] = await Promise.all([
-        supabase.from('customers').select('*').order('name'),
-        supabase.from('customer_balances').select('customer_id, outstanding_balance'),
-      ]);
-
-      const balanceMap = new Map<string, number>();
-      if (balRes.data) {
-        balRes.data.forEach((b: any) => {
-          balanceMap.set(b.customer_id, Number(b.outstanding_balance) || 0);
-        });
-      }
-
-      if (custRes.data) {
-        const enriched = custRes.data.map((c: any) => ({
-          ...c,
-          current_balance: balanceMap.get(c.id) || 0,
-        }));
-        setCustomers(enriched);
-      }
-    } catch (err) {
-      console.warn('Customer load skipped:', err);
-    }
-  };
 
   const searchLiveCustomers = (query: string) => {
     if (searchTimeoutRefCust.current) clearTimeout(searchTimeoutRefCust.current);
@@ -189,17 +226,6 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
     }, 150);
   };
 
-  const loadProducts = async () => {
-    try {
-      const { data, error } = await supabase.from('products').select('*').order('name');
-      if (!error && data) {
-        setProducts(data);
-      }
-    } catch (err) {
-      console.warn('Product load skipped:', err);
-    }
-  };
-
   const searchLiveProducts = (query: string) => {
     if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
     const cleanQ = query.trim();
@@ -229,15 +255,6 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
         console.warn('Live product search notice:', err);
       }
     }, 150);
-  };
-
-  const loadShopSettings = async () => {
-    try {
-      const { data } = await supabase.from('shop_settings').select('*').maybeSingle();
-      if (data) setShopSettings(data);
-    } catch (err) {
-      console.warn('Shop settings load skipped:', err);
-    }
   };
 
   // --- Line Item Handlers ---
@@ -349,6 +366,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
         setNewCustName('');
         setNewCustPhone('');
         setNewCustAddress('');
+        emitCacheInvalidation('customer_mutated');
       }
     } catch (err: any) {
       alert(`Could not add customer: ${err.message}`);
@@ -363,7 +381,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
 
     // 1. Validation Checks
     if (paymentMode === 'udhaar' && !selectedCustomer) {
-      setErrorMessage('Validation Error: Udhaar (Credit) sale strictly requires selecting or adding a customer.');
+      setErrorMessage('Validation Error: Credit (On Account) sale strictly requires selecting or adding a customer.');
       return;
     }
 
@@ -445,56 +463,60 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
 
       if (rpcError) throw rpcError;
 
-      // Optionally update selected customer's profile phone number if confirmed
-      if (updateCustomerPhone && selectedCustomer && cleanWA) {
-        try {
-          await supabase.from('customers').update({ phone: cleanWA }).eq('id', selectedCustomer.id);
-        } catch (phoneUpdateErr) {
-          console.warn('Customer phone update notice:', phoneUpdateErr);
+      // Batch check & insert new products + optional customer phone update + receipt fetch in parallel
+      const existingNames = new Set(products.map((p) => p.name.trim().toLowerCase()));
+      const newProductsPayload: { name: string; default_unit: string; is_active: boolean }[] = [];
+      for (const item of items) {
+        const cleanName = item.product_name.trim();
+        if (!cleanName) continue;
+        const lower = cleanName.toLowerCase();
+        if (!existingNames.has(lower)) {
+          existingNames.add(lower);
+          newProductsPayload.push({
+            name: cleanName,
+            default_unit: item.unit.trim() || 'Piece',
+            is_active: true,
+          });
         }
       }
 
-      // 2. Automatically save any new products from the bill into the products library
-      try {
-        const { data: dbProducts } = await supabase.from('products').select('*');
-        const existingList = [...(dbProducts || products)];
-
-        for (const item of items) {
-          const cleanName = item.product_name.trim();
-          if (!cleanName) continue;
-
-          const exists = existingList.some(
-            (p) => p.name.trim().toLowerCase() === cleanName.toLowerCase()
-          );
-
-          if (!exists) {
-            const { data: newProd } = await supabase
-              .from('products')
-              .insert({
-                name: cleanName,
-                default_unit: item.unit.trim() || 'Piece',
-                is_active: true,
+      const phonePromise =
+        updateCustomerPhone && selectedCustomer && cleanWA
+          ? supabase
+              .from('customers')
+              .update({ phone: cleanWA })
+              .eq('id', selectedCustomer.id)
+              .then(({ error }) => {
+                if (error) console.warn('Customer phone update notice:', error);
               })
-              .select()
-              .maybeSingle();
+          : Promise.resolve();
 
-            if (newProd) {
-              existingList.push(newProd);
-            }
-          }
-        }
-        setProducts(existingList);
-      } catch (prodSaveErr) {
-        console.warn('Auto-save products library notice:', prodSaveErr);
-      }
-      await loadProducts();
+      const productInsertPromise =
+        newProductsPayload.length > 0
+          ? supabase
+              .from('products')
+              .insert(newProductsPayload)
+              .select('id, name, default_unit, barcode, is_active, created_at, updated_at')
+              .then(({ data: insertedProds, error }) => {
+                if (!error && insertedProds && insertedProds.length > 0) {
+                  setProducts((prev) => [...prev, ...(insertedProds as Product[])]);
+                }
+              })
+          : Promise.resolve();
 
-      // 3. Fetch generated bill number for receipt
-      const { data: billRecord, error: fetchErr } = await supabase
+      const billFetchPromise = supabase
         .from('bills')
-        .select('*, bill_items(*)')
+        .select('id, bill_number, bill_date, total_amount, payment_mode, notes, created_at, bill_items(product_name, unit, quantity, unit_price, total_price)')
         .eq('id', newBillId)
         .single();
+
+      const [, , { data: billRecord, error: fetchErr }] = await Promise.all([
+        phonePromise,
+        productInsertPromise,
+        billFetchPromise,
+      ]);
+
+      emitCacheInvalidation('bill_mutated');
 
       if (fetchErr || !billRecord) {
         throw new Error('Bill was saved, but could not load receipt data: ' + (fetchErr?.message || 'Not found'));
@@ -538,7 +560,6 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
     setPaymentMode('cash');
     setNotes('');
     setErrorMessage('');
-    loadProducts();
     setItems([
       {
         id: `item-${Date.now()}`,
@@ -636,6 +657,106 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
     return matches.slice(0, 10);
   }, [customers, customerSearch]);
 
+  const renderProductDescriptionInput = (item: BillItemInput, inputClassName: string) => (
+    <div className="relative w-full product-suggestion-container">
+      <input
+        type="text"
+        required
+        placeholder="Type product name or select..."
+        value={item.product_name}
+        onChange={(e) => {
+          handleItemChange(item.id, 'product_name', e.target.value);
+          setActiveProductRowId(item.id);
+          setHighlightedSuggestionIndex(-1);
+        }}
+        onFocus={() => {
+          loadProducts();
+          setActiveProductRowId(item.id);
+          setHighlightedSuggestionIndex(-1);
+        }}
+        onKeyDown={(e) => {
+          if (activeProductRowId !== item.id) return;
+          const q = item.product_name.trim().toLowerCase();
+          const matches = products.filter((p) => p.name.toLowerCase().includes(q));
+          if (matches.length === 0) return;
+
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            setHighlightedSuggestionIndex((prev) =>
+              prev < matches.length - 1 ? prev + 1 : 0
+            );
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            setHighlightedSuggestionIndex((prev) =>
+              prev > 0 ? prev - 1 : matches.length - 1
+            );
+          } else if (e.key === 'Enter') {
+            if (
+              highlightedSuggestionIndex >= 0 &&
+              highlightedSuggestionIndex < matches.length
+            ) {
+              e.preventDefault();
+              handleSelectProductSuggestion(
+                item.id,
+                matches[highlightedSuggestionIndex]
+              );
+            }
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            setActiveProductRowId(null);
+          }
+        }}
+        className={inputClassName}
+      />
+
+      {/* Flipkart-Style Smart Product Suggestions Dropdown */}
+      {activeProductRowId === item.id && item.product_name.trim().length > 0 && (() => {
+        const query = item.product_name.trim().toLowerCase();
+        const matches = products.filter((p) => p.name.toLowerCase().includes(query));
+        if (matches.length === 0) return null;
+
+        return (
+          <div
+            className="absolute left-0 w-full min-w-[240px] top-full mt-1 bg-white border border-zinc-200 rounded-lg shadow-2xl z-50 max-h-56 overflow-y-auto divide-y divide-zinc-100"
+            onMouseDown={(e) => e.preventDefault()}
+          >
+            {matches.slice(0, 10).map((suggestion, sIdx) => {
+              const isHighlighted = highlightedSuggestionIndex === sIdx;
+              return (
+                <div
+                  key={suggestion.id}
+                  onClick={() => handleSelectProductSuggestion(item.id, suggestion)}
+                  onMouseEnter={() => setHighlightedSuggestionIndex(sIdx)}
+                  className={`px-3 py-2 text-xs cursor-pointer flex items-center justify-between transition ${
+                    isHighlighted
+                      ? 'bg-blue-50 text-blue-900 font-medium'
+                      : 'hover:bg-zinc-50 text-zinc-800'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 truncate mr-2">
+                    <span
+                      className={`material-symbols-outlined text-[15px] shrink-0 ${
+                        isHighlighted ? 'text-primary' : 'text-zinc-400'
+                      }`}
+                    >
+                      search
+                    </span>
+                    <span className="truncate">
+                      {highlightMatch(suggestion.name, item.product_name)}
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-zinc-100 text-zinc-600 border border-zinc-200 shrink-0">
+                    {suggestion.default_unit || 'Piece'}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        );
+      })()}
+    </div>
+  );
+
   return (
     <div className="space-y-4 max-w-6xl mx-auto select-none">
       {/* Top Title Bar */}
@@ -650,23 +771,25 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
             </span>
           </div>
           <p className="text-xs text-text-muted mt-0.5">
-            Instant billing, manual pricing per transaction, atomic digital Khata ledger
+            Instant billing, manual pricing per transaction, atomic digital customer ledger
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           {onCancel && (
             <button
+              type="button"
               onClick={onCancel}
-              className="px-3 py-1.5 text-xs font-semibold text-text-secondary bg-white hover:bg-zinc-100 border border-border rounded-lg transition"
+              className="px-3 py-2 text-xs font-semibold text-text-secondary bg-white hover:bg-zinc-100 border border-border rounded-lg transition cursor-pointer"
             >
               Cancel
             </button>
           )}
           <button
+            type="button"
             onClick={handleSubmitBill}
             disabled={isSubmitting}
-            className="px-4 py-2 bg-primary hover:bg-primary-hover active:scale-[0.98] disabled:opacity-50 text-white font-semibold text-xs rounded-lg shadow-sm flex items-center gap-1.5 transition"
+            className="px-4 py-2 bg-primary hover:bg-primary-hover active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-xs rounded-lg shadow-sm flex items-center gap-1.5 transition cursor-pointer"
           >
             {isSubmitting ? (
               <>
@@ -725,7 +848,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
               ) : (
                 <span className="text-[11px] text-text-muted">
                   {paymentMode === 'udhaar' ? (
-                    <strong className="text-danger-dark font-bold">Customer Required for Udhaar</strong>
+                    <strong className="text-danger-dark font-bold">Customer Required for Credit</strong>
                   ) : (
                     'Default: Walk-in Customer'
                   )}
@@ -763,7 +886,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
                   {Number(selectedCustomer.current_balance) > 0 ? (
                     <div className="text-right">
                       <span className="text-[9px] uppercase tracking-wider font-bold text-amber-900 block">
-                        Outstanding Udhaar
+                        Outstanding Balance
                       </span>
                       <span className="text-xs font-extrabold text-amber-900 px-2.5 py-0.5 rounded bg-amber-100 border border-amber-300 inline-block font-mono">
                         ₹{Number(selectedCustomer.current_balance).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
@@ -772,7 +895,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
                   ) : (
                     <div className="text-right">
                       <span className="text-[9px] uppercase tracking-wider font-semibold text-emerald-800 block">
-                        Udhaar Balance
+                        Account Balance
                       </span>
                       <span className="text-xs font-bold text-emerald-800 px-2.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 inline-block">
                         Clear (₹0.00)
@@ -886,8 +1009,8 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
                     className="px-3 py-2 bg-white hover:bg-light-background text-primary border border-primary/30 rounded-lg text-xs font-semibold flex items-center gap-1 transition shrink-0"
                   >
                     <span className="material-symbols-outlined text-[16px]">person_add</span>
-                    <span className="hidden sm:inline">+ New Customer</span>
-                    <span className="sm:hidden">+ New</span>
+                    <span className="hidden sm:inline">New Customer</span>
+                    <span className="sm:hidden">New</span>
                   </button>
                 </div>
 
@@ -1081,13 +1204,109 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
                   className="px-3 py-1.5 text-xs font-semibold text-white bg-primary hover:bg-primary-hover active:scale-95 rounded-lg transition flex items-center gap-1.5 shadow-sm"
                 >
                   <span className="material-symbols-outlined text-[16px]">add_circle</span>
-                  <span>+ Add Product</span>
+                  <span>Add Product</span>
                 </button>
               </div>
             </div>
 
-            {/* Line Items Table */}
-            <div className="overflow-x-auto min-h-[280px] pb-28">
+            {/* Mobile Stacked Cards (Zero horizontal scrolling required) */}
+            <div className="md:hidden space-y-3">
+              {items.map((item, idx) => (
+                <div
+                  key={item.id}
+                  className="p-3 rounded-xl border border-border bg-light-background/60 space-y-2.5"
+                >
+                  {/* Card Header: Item # + Live Amount + Delete */}
+                  <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-border">
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-white border border-border text-text-secondary font-mono">
+                      Item #{idx + 1}
+                    </span>
+                    <div className="flex items-center gap-2.5">
+                      <div className="text-right">
+                        <span className="text-[10px] text-text-muted mr-1">Amount:</span>
+                        <span className="font-mono text-xs font-extrabold text-text-primary">
+                          ₹{item.total_price.toFixed(2)}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveItem(item.id)}
+                        title="Remove Line"
+                        aria-label={`Remove item ${idx + 1}`}
+                        className="p-1.5 text-text-muted hover:text-danger hover:bg-danger-subtle bg-white border border-border rounded-lg transition"
+                      >
+                        <span className="material-symbols-outlined text-[15px]">delete</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Row 1: Full-width Product Description */}
+                  <div>
+                    <label className="block text-[10px] font-semibold uppercase tracking-wider text-text-muted mb-1">
+                      Product Description *
+                    </label>
+                    {renderProductDescriptionInput(
+                      item,
+                      'w-full px-2.5 py-2 text-xs bg-white border border-border rounded-lg text-text-primary focus:outline-none focus:border-primary font-medium'
+                    )}
+                  </div>
+
+                  {/* Row 2: Unit, Quantity, Selling Rate stacked below */}
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className="block text-[10px] font-semibold uppercase tracking-wider text-text-muted mb-1">
+                        Unit
+                      </label>
+                      <select
+                        value={item.unit}
+                        onChange={(e) => handleItemChange(item.id, 'unit', e.target.value)}
+                        className="w-full px-1.5 py-2 text-xs bg-white border border-border rounded-lg text-text-primary focus:outline-none focus:border-primary"
+                      >
+                        {SUPPORTED_UNITS.map((u) => (
+                          <option key={u} value={u}>
+                            {u}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-semibold uppercase tracking-wider text-text-muted mb-1">
+                        Qty *
+                      </label>
+                      <input
+                        type="number"
+                        step="any"
+                        min="0.01"
+                        required
+                        value={item.quantity}
+                        onChange={(e) => handleItemChange(item.id, 'quantity', e.target.value)}
+                        className="w-full px-2 py-2 text-xs text-right font-mono font-bold bg-white border border-border rounded-lg text-text-primary focus:outline-none focus:border-primary"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-semibold uppercase tracking-wider text-text-muted mb-1">
+                        Rate (₹) *
+                      </label>
+                      <input
+                        type="number"
+                        step="any"
+                        min="0.01"
+                        required
+                        placeholder="0.00"
+                        value={item.unit_price}
+                        onChange={(e) => handleItemChange(item.id, 'unit_price', e.target.value)}
+                        className="w-full px-2 py-2 text-xs text-right font-mono font-bold bg-white border border-border rounded-lg text-text-primary focus:outline-none focus:border-primary"
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Line Items Table */}
+            <div className="hidden md:block overflow-x-auto min-h-[280px] pb-28">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
                   <tr className="bg-light-background text-text-secondary text-[11px] font-semibold uppercase tracking-wider border-b border-border">
@@ -1107,103 +1326,10 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
                         {idx + 1}
                       </td>
                       <td className="py-2 px-2.5 min-w-[240px]">
-                        <div className="relative w-full product-suggestion-container">
-                          <input
-                            type="text"
-                            required
-                            placeholder="Type product name or select..."
-                            value={item.product_name}
-                            onChange={(e) => {
-                              handleItemChange(item.id, 'product_name', e.target.value);
-                              setActiveProductRowId(item.id);
-                              setHighlightedSuggestionIndex(-1);
-                            }}
-                            onFocus={() => {
-                              loadProducts();
-                              setActiveProductRowId(item.id);
-                              setHighlightedSuggestionIndex(-1);
-                            }}
-                            onKeyDown={(e) => {
-                              if (activeProductRowId !== item.id) return;
-                              const q = item.product_name.trim().toLowerCase();
-                              const matches = products.filter((p) => p.name.toLowerCase().includes(q));
-                              if (matches.length === 0) return;
-
-                              if (e.key === 'ArrowDown') {
-                                e.preventDefault();
-                                setHighlightedSuggestionIndex((prev) =>
-                                  prev < matches.length - 1 ? prev + 1 : 0
-                                );
-                              } else if (e.key === 'ArrowUp') {
-                                e.preventDefault();
-                                setHighlightedSuggestionIndex((prev) =>
-                                  prev > 0 ? prev - 1 : matches.length - 1
-                                );
-                              } else if (e.key === 'Enter') {
-                                if (
-                                  highlightedSuggestionIndex >= 0 &&
-                                  highlightedSuggestionIndex < matches.length
-                                ) {
-                                  e.preventDefault();
-                                  handleSelectProductSuggestion(
-                                    item.id,
-                                    matches[highlightedSuggestionIndex]
-                                  );
-                                }
-                              } else if (e.key === 'Escape') {
-                                e.preventDefault();
-                                setActiveProductRowId(null);
-                              }
-                            }}
-                            className="w-full px-2 py-1 text-xs bg-white border border-border rounded text-text-primary focus:outline-none focus:border-primary font-medium"
-                          />
-
-                          {/* Flipkart-Style Smart Product Suggestions Dropdown */}
-                          {activeProductRowId === item.id && item.product_name.trim().length > 0 && (() => {
-                            const query = item.product_name.trim().toLowerCase();
-                            const matches = products.filter((p) => p.name.toLowerCase().includes(query));
-                            if (matches.length === 0) return null;
-
-                            return (
-                              <div
-                                className="absolute left-0 w-full min-w-[260px] top-full mt-1 bg-white border border-zinc-200 rounded-lg shadow-2xl z-50 max-h-56 overflow-y-auto divide-y divide-zinc-100"
-                                onMouseDown={(e) => e.preventDefault()}
-                              >
-                                {matches.slice(0, 10).map((suggestion, sIdx) => {
-                                  const isHighlighted = highlightedSuggestionIndex === sIdx;
-                                  return (
-                                    <div
-                                      key={suggestion.id}
-                                      onClick={() => handleSelectProductSuggestion(item.id, suggestion)}
-                                      onMouseEnter={() => setHighlightedSuggestionIndex(sIdx)}
-                                      className={`px-3 py-2 text-xs cursor-pointer flex items-center justify-between transition ${
-                                        isHighlighted
-                                          ? 'bg-blue-50 text-blue-900 font-medium'
-                                          : 'hover:bg-zinc-50 text-zinc-800'
-                                      }`}
-                                    >
-                                      <div className="flex items-center gap-2 truncate mr-2">
-                                        <span
-                                          className={`material-symbols-outlined text-[15px] shrink-0 ${
-                                            isHighlighted ? 'text-primary' : 'text-zinc-400'
-                                          }`}
-                                        >
-                                          search
-                                        </span>
-                                        <span className="truncate">
-                                          {highlightMatch(suggestion.name, item.product_name)}
-                                        </span>
-                                      </div>
-                                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-zinc-100 text-zinc-600 border border-zinc-200 shrink-0">
-                                        {suggestion.default_unit || 'Piece'}
-                                      </span>
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            );
-                          })()}
-                        </div>
+                        {renderProductDescriptionInput(
+                          item,
+                          'w-full px-2 py-1 text-xs bg-white border border-border rounded text-text-primary focus:outline-none focus:border-primary font-medium'
+                        )}
                       </td>
                       <td className="py-2 px-2.5">
                         <select
@@ -1268,7 +1394,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
                 className="px-3 py-1.5 text-xs font-semibold text-primary bg-primary-subtle border border-primary/20 hover:bg-primary/20 rounded-lg transition flex items-center gap-1.5"
               >
                 <span className="material-symbols-outlined text-[16px]">add</span>
-                <span>+ Add Product</span>
+                <span>Add Product</span>
               </button>
               <div className="text-xs text-text-muted">
                 Total Products: <span className="font-bold text-text-primary">{items.length}</span>
@@ -1278,7 +1404,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
         </div>
 
         {/* Right Column: Checkout, Date & Payment Mode (4 cols) */}
-        <div className="lg:col-span-4 space-y-4">
+        <div className="lg:col-span-4 space-y-4 lg:sticky lg:top-[68px]">
           {/* Bill Meta & Date */}
           <div className="bg-white border border-border rounded-xl p-4 shadow-sm space-y-3">
             <h2 className="text-xs font-bold text-text-primary uppercase tracking-wider flex items-center gap-1.5">
@@ -1403,14 +1529,14 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
                 }`}
               >
                 <span className="material-symbols-outlined text-[16px]">pending_actions</span>
-                <span>Udhaar (Credit)</span>
+                <span>Credit (On Account)</span>
               </button>
             </div>
 
             {paymentMode === 'udhaar' && !selectedCustomer && (
               <div className="p-2 rounded bg-danger-subtle text-danger-dark text-[11px] font-semibold flex items-center gap-1.5">
                 <span className="material-symbols-outlined text-[16px]">warning</span>
-                <span>Select a customer in the top section to enable Udhaar.</span>
+                <span>Select a customer in the top section to enable Credit.</span>
               </div>
             )}
           </div>
@@ -1442,9 +1568,10 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
             </div>
 
             <button
+              type="button"
               onClick={handleSubmitBill}
               disabled={isSubmitting}
-              className="w-full py-3 bg-primary hover:bg-primary-hover active:scale-[0.98] disabled:opacity-50 text-white font-bold text-sm rounded-lg shadow-md flex items-center justify-center gap-2 transition"
+              className="w-full py-3 bg-primary hover:bg-primary-hover active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-sm rounded-lg shadow-md flex items-center justify-center gap-2 transition cursor-pointer"
             >
               {isSubmitting ? (
                 <>
@@ -1462,14 +1589,46 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel 
         </div>
       </div>
 
-      {/* 80mm Thermal Receipt Modal */}
+      {/* Mobile Sticky Bottom Generate Bill Action Bar (above bottom nav) */}
+      <div className="lg:hidden sticky bottom-[62px] z-30 bg-white/95 backdrop-blur-sm border border-border rounded-xl p-3 shadow-lg flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted block">
+            Grand Total ({totalItemCount} {totalItemCount === 1 ? 'item' : 'items'})
+          </span>
+          <span className="font-mono text-base font-extrabold text-primary truncate block">
+            ₹{grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={handleSubmitBill}
+          disabled={isSubmitting}
+          className="px-4 py-2.5 bg-primary hover:bg-primary-hover active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs rounded-lg shadow-sm flex items-center gap-1.5 transition shrink-0 cursor-pointer"
+        >
+          {isSubmitting ? (
+            <>
+              <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
+              <span>Saving...</span>
+            </>
+          ) : (
+            <>
+              <span className="material-symbols-outlined text-[16px]">receipt_long</span>
+              <span>Generate Bill</span>
+            </>
+          )}
+        </button>
+      </div>
+
+      {/* 80mm Thermal Receipt Modal (Lazy Loaded) */}
       {savedBill && (
-        <ThermalReceipt
-          bill={savedBill}
-          shopSettings={shopSettings}
-          onClose={() => setSavedBill(null)}
-          onNewBill={handleResetForNextBill}
-        />
+        <Suspense fallback={null}>
+          <ThermalReceipt
+            bill={savedBill}
+            shopSettings={shopSettings}
+            onClose={() => setSavedBill(null)}
+            onNewBill={handleResetForNextBill}
+          />
+        </Suspense>
       )}
     </div>
   );

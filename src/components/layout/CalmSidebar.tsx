@@ -6,7 +6,7 @@ interface CalmSidebarProps {
   onTabChange: (tab: string) => void;
 }
 
-export const CalmSidebar: React.FC<CalmSidebarProps> = ({ currentTab, onTabChange }) => {
+export const CalmSidebar: React.FC<CalmSidebarProps> = React.memo(({ currentTab, onTabChange }) => {
   const { isAdmin } = useAuth();
 
   const mainNav = [
@@ -14,7 +14,7 @@ export const CalmSidebar: React.FC<CalmSidebarProps> = ({ currentTab, onTabChang
     { id: 'pos', label: 'POS Billing', icon: 'point_of_sale', badge: 'F2' },
     { id: 'register', label: 'Sales Register', icon: 'receipt_long' },
     { id: 'customers', label: 'Customers', icon: 'group' },
-    { id: 'khata', label: 'Udhaar Khata', icon: 'menu_book', badge: 'Udhaar' },
+    { id: 'khata', label: 'Credit Ledger', icon: 'menu_book', badge: 'Credit' },
     { id: 'collections', label: 'Debt Collections', icon: 'price_check' },
     { id: 'products', label: 'Products', icon: 'inventory_2' },
   ];
@@ -55,7 +55,7 @@ export const CalmSidebar: React.FC<CalmSidebarProps> = ({ currentTab, onTabChang
                 {item.badge && (
                   <span
                     className={`text-[9px] px-1.5 py-0.2 rounded-cm-pill font-semibold ${
-                      item.badge === 'Udhaar'
+                      item.badge === 'Credit'
                         ? 'bg-cm-badge-pending-bg text-cm-badge-pending-text'
                         : 'bg-cm-divider text-cm-text-muted'
                     }`}
@@ -114,4 +114,4 @@ export const CalmSidebar: React.FC<CalmSidebarProps> = ({ currentTab, onTabChang
       </div>
     </aside>
   );
-};
+});

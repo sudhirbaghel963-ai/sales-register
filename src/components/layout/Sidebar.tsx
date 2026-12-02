@@ -16,7 +16,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onTabChange }) => 
     { id: 'pos', label: 'New Bill (F2)', icon: 'point_of_sale', badge: 'POS' },
     { id: 'register', label: 'Sales Register', icon: 'receipt_long' },
     { id: 'customers', label: 'Customers', icon: 'group' },
-    { id: 'khata', label: 'Udhaar Khata', icon: 'menu_book', badge: 'Udhaar' },
+    { id: 'khata', label: 'Credit Ledger', icon: 'menu_book', badge: 'Credit' },
     { id: 'collections', label: 'Collections', icon: 'payments' },
     { id: 'products', label: 'Products', icon: 'inventory_2' },
     { id: 'reports', label: 'Reports & Analytics', icon: 'analytics' },
@@ -76,7 +76,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onTabChange }) => 
                 {item.badge && (
                   <span
                     className={`text-[10px] px-1.5 py-0.5 rounded font-semibold uppercase ${
-                      item.badge === 'Udhaar'
+                      item.badge === 'Credit'
                         ? 'bg-danger-subtle text-danger-dark'
                         : 'bg-primary/10 text-primary'
                     }`}

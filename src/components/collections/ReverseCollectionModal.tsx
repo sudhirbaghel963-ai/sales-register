@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { supabase } from '../../lib/supabase';
+import { emitCacheInvalidation } from '../../lib/appCache';
 import type { CollectionRecord } from '../../types';
+import { formatPaymentModeUpper } from '../../utils/paymentModeUtils';
 
 interface ReverseCollectionModalProps {
   collection: CollectionRecord;
@@ -42,6 +44,7 @@ export const ReverseCollectionModal: React.FC<ReverseCollectionModalProps> = ({
         throw new Error(rpcError.message || 'Failed to reverse payment collection.');
       }
 
+      emitCacheInvalidation('collection_mutated');
       onSuccess();
       onClose();
     } catch (err: any) {
@@ -101,7 +104,7 @@ export const ReverseCollectionModal: React.FC<ReverseCollectionModalProps> = ({
             </div>
             <div className="flex justify-between">
               <span className="text-text-muted">Tender Mode:</span>
-              <span className="font-semibold uppercase text-text-primary">{collection.payment_mode}</span>
+              <span className="font-semibold uppercase text-text-primary">{formatPaymentModeUpper(collection.payment_mode)}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-text-muted">Collected Date:</span>
@@ -119,7 +122,7 @@ export const ReverseCollectionModal: React.FC<ReverseCollectionModalProps> = ({
                 <span className="font-bold">
                   ₹{Number(collection.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                 </span>{' '}
-                to the customer&apos;s pending Khata debt. An immutable record will be stored in `collection_audit_logs`.
+                to the customer&apos;s pending balance. An immutable record will be stored in `collection_audit_logs`.
               </p>
             </div>
           </div>

@@ -70,10 +70,10 @@ export const PolarisBreakdown: React.FC<PolarisBreakdownProps> = ({ data }) => {
           <div className="flex items-center justify-between mb-2">
             <h3 className="font-semibold text-xs sm:text-sm text-polaris-text flex items-center gap-1.5">
               <span className="material-symbols-outlined text-polaris-emerald text-[18px]">payments</span>
-              Collect Udhaar Payment
+              Collect Credit Payment
             </h3>
             <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-polaris-info-subtle text-polaris-info uppercase tracking-tight">
-              Khata Entry
+              Ledger Entry
             </span>
           </div>
           <p className="text-xs text-polaris-text-subdued mb-3">

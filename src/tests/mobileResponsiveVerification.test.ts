@@ -24,9 +24,9 @@ async function runMobileResponsiveVerification() {
   assert(
     metricsCode.includes('Total Sales') &&
       metricsCode.includes('Drawer Cash') &&
-      metricsCode.includes('Udhaar Rec.') &&
-      metricsCode.includes('Udhaar Due'),
-    'Test 2: All 4 financial overview cards are present in row 1 (Sales/Cash) & row 2 (Udhaar/Debt)'
+      metricsCode.includes('Credit Coll.') &&
+      metricsCode.includes('Credit Due'),
+    'Test 2: All 4 financial overview cards are present in row 1 (Sales/Cash) & row 2 (Credit/Debt)'
   );
 
   assert(

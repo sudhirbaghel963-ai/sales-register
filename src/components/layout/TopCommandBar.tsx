@@ -27,7 +27,7 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({ onNewBillClick }) 
                 Apex Trading Co.
                 <span className="material-symbols-outlined text-[14px] text-zinc-400">unfold_more</span>
               </div>
-              <div className="text-[10px] text-zinc-400 leading-none">Register &amp; Khata</div>
+              <div className="text-[10px] text-zinc-400 leading-none">Sales &amp; Ledger</div>
             </div>
           </div>
         </div>

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sales-register-shell-v2';
+const CACHE_NAME = 'sales-register-shell-v2-perf-ai';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -41,38 +41,70 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// 3. Fetch event: Stale-while-revalidate for static assets ONLY.
+// 3. Fetch event: Smart caching for static assets & hashed bundles ONLY.
 // STRICT PWA SECURITY: NEVER cache authenticated Supabase API calls or private financial data!
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
-  // Exclude all Supabase API and auth endpoints completely from service worker caching
+  // Exclude all Supabase API, auth, realtime, storage, edge functions, and non-GET requests
   if (
     url.hostname.includes('supabase.co') ||
     url.pathname.startsWith('/rest/') ||
     url.pathname.startsWith('/auth/') ||
+    url.pathname.startsWith('/realtime/') ||
+    url.pathname.startsWith('/storage/') ||
+    url.pathname.startsWith('/functions/') ||
+    url.pathname.includes('ai-assistant') ||
     event.request.method !== 'GET'
   ) {
     return; // Pass directly to network
   }
 
-  // Handle static assets
+  // Only handle same-origin assets or Google Fonts stylesheets/woff2
+  const isSameOrigin = url.origin === self.location.origin;
+  const isGoogleFont =
+    url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
+
+  if (!isSameOrigin && !isGoogleFont) {
+    return;
+  }
+
+  // Immutable Vite content-hashed assets (/assets/*) and woff2 font files: Cache-First
+  if (
+    (isSameOrigin && url.pathname.startsWith('/assets/')) ||
+    url.hostname === 'fonts.gstatic.com'
+  ) {
+    event.respondWith(
+      caches.match(event.request).then((cachedResponse) => {
+        if (cachedResponse) {
+          return cachedResponse;
+        }
+        return fetch(event.request).then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const clone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
+          return networkResponse;
+        });
+      })
+    );
+    return;
+  }
+
+  // App shell HTML, icons, manifest, Google Font CSS: Stale-While-Revalidate
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
-      if (cachedResponse) {
-        // Fetch background update for static assets
-        fetch(event.request)
-          .then((networkResponse) => {
-            if (networkResponse && networkResponse.status === 200) {
-              caches.open(CACHE_NAME).then((cache) => cache.put(event.request, networkResponse));
-            }
-          })
-          .catch(() => {
-            // Offline - ignore background fetch error
-          });
-        return cachedResponse;
-      }
-      return fetch(event.request);
+      const fetchPromise = fetch(event.request)
+        .then((networkResponse) => {
+          if (networkResponse && (networkResponse.status === 200 || networkResponse.type === 'opaque')) {
+            const clone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
+          return networkResponse;
+        })
+        .catch(() => cachedResponse);
+
+      return cachedResponse || fetchPromise;
     })
   );
 });

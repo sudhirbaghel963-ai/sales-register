@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
+import { emitCacheInvalidation, getCustomersWithBalances, getProductsCatalog } from '../../lib/appCache';
 import type {
   BillWithDetails,
   Customer,
@@ -82,12 +83,12 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
     if (isOpen) {
       const loadData = async () => {
         try {
-          const [cRes, pRes] = await Promise.all([
-            supabase.from('customers').select('*').order('name'),
-            supabase.from('products').select('*').order('name'),
+          const [custList, prodList] = await Promise.all([
+            getCustomersWithBalances(),
+            getProductsCatalog(),
           ]);
-          if (cRes.data) setCustomers(cRes.data);
-          if (pRes.data) setProducts(pRes.data);
+          setCustomers(custList);
+          setProducts(prodList);
         } catch (err) {
           console.warn('Failed loading auxiliary data:', err);
         }
@@ -279,7 +280,7 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
 
     // 3. Validate payment mode & customer
     if (paymentMode === 'udhaar' && !selectedCustomerId) {
-      setError('Udhaar sales require selecting an explicit customer. Walk-in is not permitted for credit sales.');
+      setError('Credit sales require selecting an explicit customer. Walk-in is not permitted for credit sales.');
       return;
     }
 
@@ -337,39 +338,34 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
         throw new Error(rpcError.message || 'Failed to update bill.');
       }
 
-      // Auto-save any new products to the products library
+      // Auto-save any new products to the products library (batch insert)
       try {
-        const freshProductsRes = await supabase.from('products').select('*');
-        const currentProductsList = [...(freshProductsRes.data || products)];
+        const currentProductsList = products.length > 0 ? [...products] : await getProductsCatalog();
+        const existingNames = new Set(currentProductsList.map((p) => p.name.trim().toLowerCase()));
+        const toInsert: { name: string; default_unit: string; is_active: boolean }[] = [];
 
         for (const item of items) {
           const cleanName = item.product_name.trim();
           if (!cleanName) continue;
-
-          const exists = currentProductsList.some(
-            (p) => p.name.trim().toLowerCase() === cleanName.toLowerCase()
-          );
-
-          if (!exists) {
-            const { data: newProd, error: prodErr } = await supabase
-              .from('products')
-              .insert({
-                name: cleanName,
-                default_unit: item.unit.trim() || 'Piece',
-                is_active: true,
-              })
-              .select()
-              .maybeSingle();
-
-            if (!prodErr && newProd) {
-              currentProductsList.push(newProd);
-            }
+          const lower = cleanName.toLowerCase();
+          if (!existingNames.has(lower)) {
+            existingNames.add(lower);
+            toInsert.push({
+              name: cleanName,
+              default_unit: item.unit.trim() || 'Piece',
+              is_active: true,
+            });
           }
+        }
+
+        if (toInsert.length > 0) {
+          await supabase.from('products').insert(toInsert);
         }
       } catch (prodSaveErr) {
         console.warn('Auto-save products library notice:', prodSaveErr);
       }
 
+      emitCacheInvalidation('bill_mutated');
       onSuccess();
       onClose();
     } catch (err: any) {
@@ -447,7 +443,7 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
                 <option value="card">Card</option>
                 <option value="cheque">Cheque</option>
                 <option value="bank_transfer">Bank Transfer</option>
-                <option value="udhaar">Udhaar (Credit)</option>
+                <option value="udhaar">Credit (On Account)</option>
               </select>
             </div>
           </div>
@@ -458,7 +454,7 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
               <label className="text-xs font-semibold text-text-primary flex items-center gap-1.5">
                 <span className="material-symbols-outlined text-[16px] text-text-muted">person</span>
                 <span>Customer</span>
-                {paymentMode === 'udhaar' && <span className="text-red-500">* (Mandatory for Udhaar)</span>}
+                {paymentMode === 'udhaar' && <span className="text-red-500">* (Mandatory for Credit)</span>}
               </label>
               <button
                 type="button"

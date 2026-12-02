@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
+import { emitCacheInvalidation } from '../../lib/appCache';
 import type { Product, SupportedUnit } from '../../types';
 import { SUPPORTED_UNITS } from '../../types';
 
@@ -91,6 +92,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
         if (insertErr) throw insertErr;
       }
 
+      emitCacheInvalidation('product_mutated');
       onSuccess();
       onClose();
     } catch (err: any) {

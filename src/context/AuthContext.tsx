@@ -1,7 +1,8 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState, useRef, useCallback } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { userIdToEmail } from '../lib/authUtils';
+import { clearAllAppCaches } from '../lib/appCache';
 
 export interface UserProfile {
   id: string;
@@ -70,25 +71,46 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     !import.meta.env.VITE_SUPABASE_URL.includes('placeholder-project')
   );
 
-  // Fetch user profile from PostgreSQL profiles table
-  const fetchProfile = async (userId: string) => {
-    try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', userId)
-        .single();
+  const inflightProfileRef = useRef<{ userId: string; promise: Promise<UserProfile | null> } | null>(null);
+  const loadedProfileRef = useRef<UserProfile | null>(null);
 
-      if (error || !data) {
-        console.error('Error fetching profile:', error);
-        return null;
-      }
-      return data as UserProfile;
-    } catch (err) {
-      console.error('Profile fetch exception:', err);
-      return null;
+  // Fetch user profile from PostgreSQL profiles table (deduplicated + selective columns)
+  const fetchProfile = useCallback(async (userId: string, force = false): Promise<UserProfile | null> => {
+    if (!force && loadedProfileRef.current?.id === userId) {
+      return loadedProfileRef.current;
     }
-  };
+    if (!force && inflightProfileRef.current?.userId === userId) {
+      return inflightProfileRef.current.promise;
+    }
+
+    const promise = (async () => {
+      try {
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('id, username, full_name, role, is_active')
+          .eq('id', userId)
+          .single();
+
+        if (error || !data) {
+          console.error('Error fetching profile:', error);
+          return null;
+        }
+        const prof = data as UserProfile;
+        loadedProfileRef.current = prof;
+        return prof;
+      } catch (err) {
+        console.error('Profile fetch exception:', err);
+        return null;
+      } finally {
+        if (inflightProfileRef.current?.userId === userId) {
+          inflightProfileRef.current = null;
+        }
+      }
+    })();
+
+    inflightProfileRef.current = { userId, promise };
+    return promise;
+  }, []);
 
   useEffect(() => {
     if (!isConfigured) {
@@ -108,14 +130,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     // 1. Initial active session check
+    let mounted = true;
     supabase.auth.getSession().then(async ({ data: { session } }) => {
+      if (!mounted) return;
       setSession(session);
       setUser(session?.user ?? null);
       if (session?.user) {
         const userProfile = await fetchProfile(session.user.id);
+        if (!mounted) return;
         if (userProfile && !userProfile.is_active) {
-          // Inactive user block: Immediately force sign out
           await supabase.auth.signOut();
+          loadedProfileRef.current = null;
+          clearAllAppCaches();
           setSession(null);
           setUser(null);
           setProfile(null);
@@ -123,18 +149,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setProfile(userProfile);
         }
       }
-      setLoading(false);
+      if (mounted) setLoading(false);
     });
 
     // 2. Realtime Auth State Listener
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (_event, session) => {
+      async (event, session) => {
+        if (!mounted) return;
         setSession(session);
         setUser(session?.user ?? null);
         if (session?.user) {
-          const userProfile = await fetchProfile(session.user.id);
+          const forceRefresh = event === 'USER_UPDATED';
+          const userProfile = await fetchProfile(session.user.id, forceRefresh);
+          if (!mounted) return;
           if (userProfile && !userProfile.is_active) {
             await supabase.auth.signOut();
+            loadedProfileRef.current = null;
+            clearAllAppCaches();
             setSession(null);
             setUser(null);
             setProfile(null);
@@ -142,16 +173,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             setProfile(userProfile);
           }
         } else {
+          loadedProfileRef.current = null;
+          clearAllAppCaches();
           setProfile(null);
         }
-        setLoading(false);
+        if (mounted) setLoading(false);
       }
     );
 
     return () => {
+      mounted = false;
       subscription.unsubscribe();
     };
-  }, [isConfigured]);
+  }, [isConfigured, fetchProfile]);
 
   // Sign In using User ID and Password
   const signIn = async (userId: string, pass: string): Promise<{ error: Error | null }> => {
@@ -196,6 +230,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const signOut = async () => {
+    loadedProfileRef.current = null;
+    clearAllAppCaches();
     if (!isConfigured) {
       localStorage.removeItem('apex_sales_mock_profile');
       setProfile(null);

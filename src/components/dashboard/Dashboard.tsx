@@ -1,9 +1,9 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo, lazy, Suspense } from 'react';
 import { CalmMetrics } from './CalmMetrics';
 import { CalmBreakdown, type DebtorCustomer } from './CalmBreakdown';
 import { CalmOrdersTable } from './CalmOrdersTable';
-import { ThermalReceipt } from '../billing/ThermalReceipt';
 import { supabase } from '../../lib/supabase';
+import { getShopSettings, subscribeCacheInvalidation } from '../../lib/appCache';
 import { getTodayIST } from '../../utils/dateRangeUtils';
 import type {
   Bill,
@@ -13,14 +13,19 @@ import type {
   PersistedBillResult,
 } from '../../types';
 
+const ThermalReceipt = lazy(() =>
+  import('../billing/ThermalReceipt').then((m) => ({ default: m.ThermalReceipt }))
+);
+
 interface DashboardProps {
   onNewBillClick: () => void;
+  isActive?: boolean;
 }
 
 const defaultBreakdown: PaymentBreakdown[] = [
   { mode: 'upi', label: 'UPI / QR', amount: 0, percentage: 0, color: '#2563EB' },
   { mode: 'cash', label: 'Cash Drawer', amount: 0, percentage: 0, color: '#059669' },
-  { mode: 'udhaar', label: 'Udhaar (Credit)', amount: 0, percentage: 0, color: '#DC2626' },
+  { mode: 'udhaar', label: 'Credit (On Account)', amount: 0, percentage: 0, color: '#DC2626' },
   { mode: 'card', label: 'Debit/Credit Card', amount: 0, percentage: 0, color: '#6366F1' },
   { mode: 'bank_transfer', label: 'Bank / Cheque', amount: 0, percentage: 0, color: '#D97706' },
 ];
@@ -35,7 +40,22 @@ const defaultKPIs: KPIStats = {
   recovered_accounts_count: 0,
 };
 
-export const Dashboard: React.FC<DashboardProps> = ({ onNewBillClick }) => {
+const BILL_SELECT = `
+  id,
+  bill_number,
+  bill_date,
+  customer_id,
+  total_amount,
+  payment_mode,
+  status,
+  created_at,
+  notes,
+  customer:customers(id, name, phone, address),
+  created_by_profile:profiles!bills_created_by_fkey(full_name, username),
+  bill_items(id, product_name, quantity, unit, unit_price, total_price)
+`;
+
+export const Dashboard: React.FC<DashboardProps> = ({ onNewBillClick, isActive = true }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -49,77 +69,97 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNewBillClick }) => {
   const [rawBillsMap, setRawBillsMap] = useState<Map<string, any>>(new Map());
   const [billForThermalPrint, setBillForThermalPrint] = useState<PersistedBillResult | null>(null);
 
-  // Dynamic header date in Asia/Kolkata timezone
-  const currentDateFormatted = new Intl.DateTimeFormat('en-IN', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'Asia/Kolkata',
-  }).format(new Date());
+  const isActiveRef = useRef(isActive);
+  isActiveRef.current = isActive;
+  const needsRefreshRef = useRef(false);
+  const realtimeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const currentDateShort = new Intl.DateTimeFormat('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'Asia/Kolkata',
-  }).format(new Date());
+  // Dynamic header date in Asia/Kolkata timezone
+  const { currentDateFormatted, currentDateShort } = useMemo(() => {
+    const now = new Date();
+    return {
+      currentDateFormatted: new Intl.DateTimeFormat('en-IN', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'Asia/Kolkata',
+      }).format(now),
+      currentDateShort: new Intl.DateTimeFormat('en-IN', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'Asia/Kolkata',
+      }).format(now),
+    };
+  }, []);
 
   const loadDashboardData = useCallback(async () => {
+    if (realtimeTimerRef.current) {
+      clearTimeout(realtimeTimerRef.current);
+      realtimeTimerRef.current = null;
+    }
+
     try {
       setLoading(true);
       setError(null);
+      needsRefreshRef.current = false;
       const todayIST = getTodayIST();
 
-      // Parallel fetch from live Supabase tables & views
-      const [billsRes, ledgerRes, balancesRes, settingsRes] = await Promise.all([
+      // Parallel targeted fetches: today's bills (for exact KPIs) + latest 50 recent bills + today's ledger + debtors > 0 + cached settings
+      const [todayBillsRes, recentBillsRes, ledgerRes, balancesRes, settingsData] = await Promise.all([
         supabase
           .from('bills')
-          .select(`
-            id,
-            bill_number,
-            bill_date,
-            customer_id,
-            total_amount,
-            payment_mode,
-            status,
-            created_at,
-            notes,
-            customer:customers(id, name, phone, address),
-            created_by_profile:profiles!bills_created_by_fkey(full_name, username),
-            bill_items(id, product_name, quantity, unit, unit_price, total_price)
-          `)
+          .select(BILL_SELECT)
+          .eq('bill_date', todayIST)
           .order('created_at', { ascending: false }),
 
         supabase
+          .from('bills')
+          .select(BILL_SELECT)
+          .order('created_at', { ascending: false })
+          .limit(50),
+
+        supabase
           .from('customer_ledger')
-          .select('id, customer_id, entry_type, amount, payment_mode, entry_date, created_at')
+          .select('customer_id, entry_type, amount, payment_mode')
           .eq('entry_date', todayIST),
 
-        supabase.from('customer_balances').select('*'),
+        supabase
+          .from('customer_balances')
+          .select('customer_id, name, phone, outstanding_balance')
+          .gt('outstanding_balance', 0),
 
-        supabase.from('shop_settings').select('*').maybeSingle(),
+        getShopSettings(),
       ]);
 
-      if (billsRes.error) throw billsRes.error;
+      if (todayBillsRes.error) throw todayBillsRes.error;
+      if (recentBillsRes.error) throw recentBillsRes.error;
       if (ledgerRes.error) throw ledgerRes.error;
       if (balancesRes.error) throw balancesRes.error;
 
-      if (settingsRes.data) {
-        setShopSettings(settingsRes.data);
+      if (settingsData) {
+        setShopSettings(settingsData);
       }
 
-      const allBills = billsRes.data || [];
+      const todayBills = todayBillsRes.data || [];
+      const recentList = recentBillsRes.data || [];
       const todayLedger = ledgerRes.data || [];
-      const balances = balancesRes.data || [];
+      const debtorRows = balancesRes.data || [];
 
-      // Store raw bills for quick thermal print lookup
+      // Merge today's bills + recent 50 bills without duplicates (preserving created_at desc order)
       const billMap = new Map<string, any>();
-      allBills.forEach((b: any) => billMap.set(b.id, b));
+      todayBills.forEach((b: any) => billMap.set(b.id, b));
+      recentList.forEach((b: any) => {
+        if (!billMap.has(b.id)) billMap.set(b.id, b);
+      });
+      const mergedBills = Array.from(billMap.values()).sort((a, b) =>
+        String(b.created_at || '').localeCompare(String(a.created_at || ''))
+      );
       setRawBillsMap(billMap);
 
       // 1. Transform bills for CalmOrdersTable
-      const transformedBills: Bill[] = allBills.map((b: any) => {
+      const transformedBills: Bill[] = mergedBills.map((b: any) => {
         const timeStr = b.created_at
           ? new Date(b.created_at).toLocaleTimeString('en-IN', {
               hour: '2-digit',
@@ -151,11 +191,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNewBillClick }) => {
       });
       setRecentBills(transformedBills);
 
-      // 2. Compute KPIs for today
-      // Filter non-cancelled bills belonging to today (IST)
-      const todayCompletedBills = allBills.filter(
-        (b: any) => b.bill_date === todayIST && b.status !== 'cancelled'
-      );
+      // 2. Compute KPIs for today (exact calculation from today's non-cancelled bills)
+      const todayCompletedBills = todayBills.filter((b: any) => b.status !== 'cancelled');
 
       const todayGrossSales = todayCompletedBills.reduce(
         (acc: number, b: any) => acc + (Number(b.total_amount) || 0),
@@ -163,8 +200,6 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNewBillClick }) => {
       );
       const todayBillsCount = todayCompletedBills.length;
 
-      // Realized Cash in drawer today:
-      // Cash bills today + cash debt collections today - cash reversals today
       const cashSalesToday = todayCompletedBills
         .filter((b: any) => b.payment_mode === 'cash')
         .reduce((acc: number, b: any) => acc + (Number(b.total_amount) || 0), 0);
@@ -179,7 +214,6 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNewBillClick }) => {
 
       const todayCashInflow = Math.max(0, cashSalesToday + cashCollectionsToday - cashReversalsToday);
 
-      // Udhaar Recovered today
       const collectionsToday = todayLedger.filter((l: any) => l.entry_type === 'credit_payment');
       const reversalsToday = todayLedger.filter((l: any) => l.entry_type === 'debit_reversal');
 
@@ -196,15 +230,13 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNewBillClick }) => {
       const recoveredAccountsSet = new Set(collectionsToday.map((l: any) => l.customer_id));
       const recoveredAccountsCount = recoveredAccountsSet.size;
 
-      // Total Market Debt (Udhaar Due) from customer_balances view
-      const debtorList = balances
-        .filter((c: any) => (Number(c.outstanding_balance) || 0) > 0)
-        .map((c: any) => ({
-          customer_id: c.customer_id,
-          name: c.name,
-          phone: c.phone,
-          outstanding_balance: Number(c.outstanding_balance) || 0,
-        }));
+      // Total Market Debt (Udhaar Due) from filtered customer_balances (> 0)
+      const debtorList: DebtorCustomer[] = debtorRows.map((c: any) => ({
+        customer_id: c.customer_id,
+        name: c.name,
+        phone: c.phone,
+        outstanding_balance: Number(c.outstanding_balance) || 0,
+      }));
 
       const totalOutstandingUdhaar = debtorList.reduce(
         (acc: number, c: any) => acc + c.outstanding_balance,
@@ -265,7 +297,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNewBillClick }) => {
         },
         {
           mode: 'udhaar',
-          label: 'Udhaar (Credit)',
+          label: 'Credit (On Account)',
           amount: tenderSums.udhaar,
           percentage: calcPercentage(tenderSums.udhaar),
           color: '#DC2626',
@@ -293,61 +325,96 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNewBillClick }) => {
     }
   }, []);
 
-  // Initial fetch and real-time subscription
+  // Initial fetch, cache invalidation subscription & debounced real-time subscription
   useEffect(() => {
     loadDashboardData();
 
-    // Subscribe to live Postgres table changes
+    const scheduleRealtimeRefresh = () => {
+      if (!isActiveRef.current) {
+        needsRefreshRef.current = true;
+        return;
+      }
+      if (realtimeTimerRef.current) clearTimeout(realtimeTimerRef.current);
+      realtimeTimerRef.current = setTimeout(() => {
+        loadDashboardData();
+      }, 350);
+    };
+
+    const unsubCache = subscribeCacheInvalidation((scopes) => {
+      if (scopes.has('settings')) {
+        getShopSettings().then((s) => s && setShopSettings(s)).catch(() => {});
+      }
+      if (scopes.has('bills') || scopes.has('ledger') || scopes.has('customers') || scopes.has('all')) {
+        if (isActiveRef.current) {
+          loadDashboardData();
+        } else {
+          needsRefreshRef.current = true;
+        }
+      }
+    });
+
     const channel = supabase
       .channel('dashboard-realtime-sync')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'bills' }, () => {
-        loadDashboardData();
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'customer_ledger' }, () => {
-        loadDashboardData();
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'customers' }, () => {
-        loadDashboardData();
-      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'bills' }, scheduleRealtimeRefresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'customer_ledger' }, scheduleRealtimeRefresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'customers' }, scheduleRealtimeRefresh)
       .subscribe();
 
     return () => {
+      unsubCache();
+      if (realtimeTimerRef.current) clearTimeout(realtimeTimerRef.current);
       supabase.removeChannel(channel);
     };
   }, [loadDashboardData]);
 
-  const handlePrintThermal = (bill: Bill) => {
-    const rawBill = rawBillsMap.get(bill.id);
-    if (rawBill) {
-      const persistedBill: PersistedBillResult = {
-        id: rawBill.id,
-        bill_number: rawBill.bill_number,
-        bill_date: rawBill.bill_date,
-        customer: rawBill.customer
-          ? {
-              id: rawBill.customer.id,
-              name: rawBill.customer.name,
-              phone: rawBill.customer.phone,
-              address: rawBill.customer.address,
-            }
-          : null,
-        total_amount: Number(rawBill.total_amount),
-        payment_mode: rawBill.payment_mode,
-        notes: rawBill.notes,
-        created_at: rawBill.created_at,
-        items: (rawBill.bill_items || []).map((item: any) => ({
-          product_name: item.product_name,
-          unit: item.unit || 'Piece',
-          quantity: Number(item.quantity) || 1,
-          unit_price: Number(item.unit_price) || 0,
-          total_price: Number(item.total_price) || 0,
-        })),
-      };
-      setBillForThermalPrint(persistedBill);
-    } else {
-      window.print();
+  // Refresh when returning to Dashboard if invalidated while hidden
+  useEffect(() => {
+    if (isActive && needsRefreshRef.current) {
+      loadDashboardData();
     }
-  };
+  }, [isActive, loadDashboardData]);
+
+  const handleViewBill = useCallback((bill: Bill) => {
+    setSelectedBill(bill);
+  }, []);
+
+  const handlePrintThermal = useCallback(
+    (bill: Bill) => {
+      const rawBill = rawBillsMap.get(bill.id);
+      if (rawBill) {
+        const persistedBill: PersistedBillResult = {
+          id: rawBill.id,
+          bill_number: rawBill.bill_number,
+          bill_date: rawBill.bill_date,
+          customer: rawBill.customer
+            ? {
+                id: rawBill.customer.id,
+                name: rawBill.customer.name,
+                phone: rawBill.customer.phone,
+                address: rawBill.customer.address,
+              }
+            : null,
+          total_amount: Number(rawBill.total_amount),
+          payment_mode: rawBill.payment_mode,
+          notes: rawBill.notes,
+          created_at: rawBill.created_at,
+          items: (rawBill.bill_items || []).map((item: any) => ({
+            product_name: item.product_name,
+            unit: item.unit || 'Piece',
+            quantity: Number(item.quantity) || 1,
+            unit_price: Number(item.unit_price) || 0,
+            total_price: Number(item.total_price) || 0,
+          })),
+        };
+        setBillForThermalPrint(persistedBill);
+      } else {
+        window.print();
+      }
+    },
+    [rawBillsMap]
+  );
+
+  const isInitialSkeleton = loading && recentBills.length === 0 && kpis.today_bills_count === 0;
 
   return (
     <div className="space-y-4">
@@ -363,7 +430,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNewBillClick }) => {
             )}
           </div>
           <p className="text-[11px] sm:text-xs text-cm-text-muted">
-            Daily register, cash drawer reconciliation &amp; debtor Khata tracking
+            Daily register, cash drawer reconciliation &amp; customer credit ledger tracking
           </p>
         </div>
 
@@ -401,7 +468,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNewBillClick }) => {
       )}
 
       {/* 1. Calm KPI Metric Cards */}
-      <CalmMetrics stats={kpis} />
+      <CalmMetrics stats={kpis} isLoading={isInitialSkeleton} />
 
       {/* 2. Tender Mode Distribution & Fast Debt Recovery */}
       <CalmBreakdown
@@ -414,7 +481,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNewBillClick }) => {
       {/* 3. Orders Index Table */}
       <CalmOrdersTable
         bills={recentBills}
-        onViewBill={(bill) => setSelectedBill(bill)}
+        isLoading={isInitialSkeleton}
+        onViewBill={handleViewBill}
         onPrintThermal={handlePrintThermal}
       />
 
@@ -499,17 +567,19 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNewBillClick }) => {
         </div>
       )}
 
-      {/* Dedicated Thermal Receipt Modal */}
+      {/* Dedicated Thermal Receipt Modal (Lazy Loaded) */}
       {billForThermalPrint && (
-        <ThermalReceipt
-          bill={billForThermalPrint}
-          shopSettings={shopSettings}
-          onClose={() => setBillForThermalPrint(null)}
-          onNewBill={() => {
-            setBillForThermalPrint(null);
-            onNewBillClick();
-          }}
-        />
+        <Suspense fallback={null}>
+          <ThermalReceipt
+            bill={billForThermalPrint}
+            shopSettings={shopSettings}
+            onClose={() => setBillForThermalPrint(null)}
+            onNewBill={() => {
+              setBillForThermalPrint(null);
+              onNewBillClick();
+            }}
+          />
+        </Suspense>
       )}
     </div>
   );

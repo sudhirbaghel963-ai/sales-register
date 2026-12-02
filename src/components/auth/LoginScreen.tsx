@@ -40,7 +40,7 @@ export const LoginScreen: React.FC = () => {
             Apex Trading Co.
           </h1>
           <p className="text-xs text-cm-text-muted">
-            Sales Register &amp; Digital Khata
+            Sales Register &amp; Digital Ledger
           </p>
         </div>
 

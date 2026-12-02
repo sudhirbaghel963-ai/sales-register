@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
+import { emitCacheInvalidation } from '../../lib/appCache';
 import type { Customer } from '../../types';
 
 interface CustomerModalProps {
@@ -84,6 +85,7 @@ export const CustomerModal: React.FC<CustomerModalProps> = ({
 
         if (updateErr) throw updateErr;
 
+        emitCacheInvalidation('customer_mutated');
         onSuccess(data);
         onClose();
       } else {
@@ -100,6 +102,7 @@ export const CustomerModal: React.FC<CustomerModalProps> = ({
 
         if (insertErr) throw insertErr;
 
+        emitCacheInvalidation('customer_mutated');
         onSuccess(data);
         onClose();
       }
@@ -194,7 +197,7 @@ export const CustomerModal: React.FC<CustomerModalProps> = ({
           {isEditMode && (
             <div className="p-2.5 bg-zinc-50 border border-border rounded-lg text-[10px] text-text-muted space-y-0.5">
               <p className="font-semibold text-zinc-700">Financial Integrity Preserved:</p>
-              <p>Updating contact info does not alter past bills, Khata ledger entries, or outstanding balances.</p>
+              <p>Updating contact info does not alter past bills, customer ledger entries, or outstanding balances.</p>
             </div>
           )}
 

@@ -1,13 +1,16 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { supabase } from '../../lib/supabase';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { getAnalyticsSnapshot, subscribeCacheInvalidation } from '../../lib/appCache';
 import {
   type DatePreset,
   getTodayIST,
   getDateRangeFromPreset,
 } from '../../utils/dateRangeUtils';
-import { exportCompleteWorkbook } from '../../utils/excelExport';
 
-export const AnalyticsScreen: React.FC = () => {
+interface AnalyticsScreenProps {
+  isActive?: boolean;
+}
+
+export const AnalyticsScreen: React.FC<AnalyticsScreenProps> = ({ isActive = true }) => {
   const [datePreset, setDatePreset] = useState<DatePreset>('last_30_days');
   const [customStart, setCustomStart] = useState<string>('');
   const [customEnd, setCustomEnd] = useState<string>('');
@@ -35,49 +38,22 @@ export const AnalyticsScreen: React.FC = () => {
     return getDateRangeFromPreset(datePreset);
   }, [datePreset, customStart, customEnd, todayIST]);
 
-  const loadData = useCallback(async () => {
+  const isActiveRef = useRef(isActive);
+  isActiveRef.current = isActive;
+  const needsRefreshRef = useRef(false);
+
+  const loadData = useCallback(async (force = false) => {
     try {
       setLoading(true);
       setError(null);
+      needsRefreshRef.current = false;
 
-      // 1. Fetch bills with items & customer
-      const { data: bData, error: bErr } = await supabase
-        .from('bills')
-        .select('*, customer:customers(*), bill_items(*), created_by_profile:profiles!created_by(full_name)')
-        .order('bill_date', { ascending: false });
-      if (bErr) throw bErr;
-
-      // 2. Fetch ledger
-      const { data: lData, error: lErr } = await supabase
-        .from('customer_ledger')
-        .select('*, customer:customers(*), recorded_by_profile:profiles!recorded_by(full_name)')
-        .order('entry_date', { ascending: false });
-      if (lErr) throw lErr;
-
-      // 3. Fetch customer balances view
-      const { data: balData, error: balErr } = await supabase
-        .from('customer_balances')
-        .select('*');
-      if (balErr) throw balErr;
-
-      // 4. Fetch all customers
-      const { data: cData, error: cErr } = await supabase
-        .from('customers')
-        .select('*')
-        .order('name');
-      if (cErr) throw cErr;
-
-      // 5. Fetch all historical bill_items
-      const { data: biData, error: biErr } = await supabase
-        .from('bill_items')
-        .select('*, bill:bills(status, bill_date)');
-      if (biErr) throw biErr;
-
-      setBills(bData || []);
-      setLedgerEntries(lData || []);
-      setBalances(balData || []);
-      setCustomers(cData || []);
-      setBillItems(biData || []);
+      const snapshot = await getAnalyticsSnapshot(force);
+      setBills(snapshot.bills);
+      setLedgerEntries(snapshot.ledgerEntries);
+      setBalances(snapshot.balances);
+      setCustomers(snapshot.customers);
+      setBillItems(snapshot.billItems);
     } catch (err: any) {
       console.error('Analytics load exception:', err);
       setError(err.message || 'Failed to load analytics records.');
@@ -87,8 +63,26 @@ export const AnalyticsScreen: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    loadData();
+    loadData(false);
+
+    const unsub = subscribeCacheInvalidation((scopes) => {
+      if (scopes.has('bills') || scopes.has('ledger') || scopes.has('customers') || scopes.has('all')) {
+        if (isActiveRef.current) {
+          loadData(false);
+        } else {
+          needsRefreshRef.current = true;
+        }
+      }
+    });
+
+    return unsub;
   }, [loadData]);
+
+  useEffect(() => {
+    if (isActive && needsRefreshRef.current) {
+      loadData(false);
+    }
+  }, [isActive, loadData]);
 
   // Filter bills by selected date range
   const filteredCompletedBills = useMemo(() => {
@@ -242,8 +236,9 @@ export const AnalyticsScreen: React.FC = () => {
       .slice(0, 5);
   }, [balances]);
 
-  // Handle Complete Excel Export
-  const handleExportWorkbook = () => {
+  // Handle Complete Excel Export (Lazy-loads SheetJS xlsx only when exporting)
+  const handleExportWorkbook = async () => {
+    const { exportCompleteWorkbook } = await import('../../utils/excelExport');
     const paymentModeTotals = [
       { mode: 'cash', amount: kpis.cashSales, count: filteredCompletedBills.filter((b) => b.payment_mode === 'cash').length },
       { mode: 'upi', amount: kpis.upiSales, count: filteredCompletedBills.filter((b) => b.payment_mode === 'upi').length },
@@ -312,7 +307,7 @@ export const AnalyticsScreen: React.FC = () => {
             </h1>
           </div>
           <p className="text-xs text-text-muted mt-0.5">
-            Real-time sales performance, tender distribution, and customer Khata insights in Asia/Kolkata timezone
+            Real-time sales performance, tender distribution, and customer credit ledger insights in Asia/Kolkata timezone
           </p>
         </div>
 
@@ -327,7 +322,7 @@ export const AnalyticsScreen: React.FC = () => {
           </button>
 
           <button
-            onClick={loadData}
+            onClick={() => loadData(true)}
             disabled={loading}
             className="p-2 text-text-muted hover:text-text-primary hover:bg-zinc-100 rounded-lg border border-border transition flex items-center justify-center"
             title="Refresh database records"
@@ -398,7 +393,7 @@ export const AnalyticsScreen: React.FC = () => {
       {error && (
         <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-xl flex items-center justify-between">
           <span>{error}</span>
-          <button onClick={loadData} className="underline font-bold">
+          <button onClick={() => loadData(true)} className="underline font-bold">
             Retry
           </button>
         </div>
@@ -438,7 +433,7 @@ export const AnalyticsScreen: React.FC = () => {
 
         <div className="bg-white border border-border p-4 rounded-xl shadow-xs">
           <span className="text-[10px] font-bold text-amber-900 uppercase tracking-wider">
-            Total Udhaar Sales
+            Total Credit Sales
           </span>
           <div className="text-xl font-black text-amber-900 font-mono mt-1">
             {formatINR(kpis.udhaarSales)}
@@ -546,7 +541,7 @@ export const AnalyticsScreen: React.FC = () => {
             {[
               { label: 'Cash', val: kpis.cashSales, color: 'bg-emerald-600' },
               { label: 'UPI', val: kpis.upiSales, color: 'bg-teal-600' },
-              { label: 'Udhaar', val: kpis.udhaarSales, color: 'bg-amber-600' },
+              { label: 'Credit (On Account)', val: kpis.udhaarSales, color: 'bg-amber-600' },
               { label: 'Card', val: kpis.cardSales, color: 'bg-blue-600' },
               { label: 'Bank / Cheque', val: kpis.bankSales + kpis.chequeSales, color: 'bg-indigo-600' },
             ].map((pm) => {
@@ -611,7 +606,7 @@ export const AnalyticsScreen: React.FC = () => {
         <div className="bg-white border border-border rounded-xl p-4 shadow-xs space-y-3">
           <div className="border-b border-border pb-2">
             <h3 className="text-xs font-bold text-amber-900 uppercase tracking-wider">
-              Pending Khata Debtor Accounts
+              Pending Credit Debtor Accounts
             </h3>
             <p className="text-[11px] text-text-muted">Top outstanding receivables across store</p>
           </div>

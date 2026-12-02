@@ -49,7 +49,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
           }`}
         >
           <span className="material-symbols-outlined text-[20px]">group</span>
-          <span>Khata</span>
+          <span>Credit</span>
         </button>
 
         <button

@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx';
+import { formatPaymentModeUpper } from './paymentModeUtils';
 
 /**
  * Sanitizes cell values to prevent CSV / Spreadsheet formula injection.
@@ -38,7 +39,7 @@ export function exportSalesReportToExcel(bills: any[], filename = 'Sales_Report.
     sanitizeCellValue(b.bill_number),
     sanitizeCellValue(b.bill_date),
     sanitizeCellValue(b.customer?.name || b.customer_name || 'Walk-in Customer'),
-    sanitizeCellValue(b.payment_mode?.toUpperCase()),
+    sanitizeCellValue(formatPaymentModeUpper(b.payment_mode)),
     b.bill_items?.length || b.item_count || 1,
     Number(b.total_amount) || 0,
     sanitizeCellValue(b.status?.toUpperCase()),
@@ -63,15 +64,15 @@ export function exportSalesReportToExcel(bills: any[], filename = 'Sales_Report.
 }
 
 /**
- * Export Udhaar Report to XLSX
+ * Export Credit Ledger Report to XLSX
  */
-export function exportUdhaarReportToExcel(customers: any[], filename = 'Udhaar_Report.xlsx') {
+export function exportUdhaarReportToExcel(customers: any[], filename = 'Credit_Ledger_Report.xlsx') {
   const headers = [
     'Customer Name',
     'Phone',
-    'Total Udhaar (₹)',
+    'Total Credit (₹)',
     'Total Collected (₹)',
-    'Outstanding (₹)',
+    'Outstanding Balance (₹)',
     'Last Transaction Date',
   ];
 
@@ -90,12 +91,12 @@ export function exportUdhaarReportToExcel(customers: any[], filename = 'Udhaar_R
     { wch: 16 },
     { wch: 18 },
     { wch: 18 },
-    { wch: 18 },
+    { wch: 22 },
     { wch: 22 },
   ];
 
   const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, 'Udhaar');
+  XLSX.utils.book_append_sheet(workbook, worksheet, 'Credit Ledger');
   XLSX.writeFile(workbook, filename);
 }
 
@@ -120,7 +121,7 @@ export function exportCollectionReportToExcel(collections: any[], filename = 'Co
       sanitizeCellValue(col.entry_date || col.created_at?.slice(0, 10)),
       sanitizeCellValue(col.customer?.name || col.customer_name || 'Walk-in'),
       Number(col.amount) || 0,
-      sanitizeCellValue(col.payment_mode?.toUpperCase()),
+      sanitizeCellValue(formatPaymentModeUpper(col.payment_mode)),
       isReversed ? 'REVERSED' : 'ACTIVE',
       sanitizeCellValue(col.recorded_by_profile?.full_name || 'Staff'),
     ];
@@ -219,7 +220,7 @@ export function exportCompleteWorkbook(data: {
     sanitizeCellValue(b.bill_number),
     sanitizeCellValue(b.bill_date),
     sanitizeCellValue(b.customer?.name || b.customer_name || 'Walk-in Customer'),
-    sanitizeCellValue(b.payment_mode?.toUpperCase()),
+    sanitizeCellValue(formatPaymentModeUpper(b.payment_mode)),
     b.bill_items?.length || b.item_count || 1,
     Number(b.total_amount) || 0,
     sanitizeCellValue(b.status?.toUpperCase()),
@@ -231,7 +232,7 @@ export function exportCompleteWorkbook(data: {
 
   // --- Sheet 2: Summary ---
   const summaryAoa: any[][] = [
-    ['Sales Register & Digital Khata — Executive Summary'],
+    ['Sales Register & Digital Ledger — Executive Summary'],
     ['Report Period', sanitizeCellValue(data.summary.period)],
     ['Generated At', new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })],
     [],
@@ -239,7 +240,7 @@ export function exportCompleteWorkbook(data: {
     ['Total Completed Sales (₹)', Number(data.summary.totalCompletedSales) || 0],
     ['Total Completed Bills', Number(data.summary.billCount) || 0],
     ['Average Bill Value (₹)', Number(data.summary.averageBillValue) || 0],
-    ['Total Outstanding Udhaar (₹)', Number(data.summary.outstandingUdhaar) || 0],
+    ['Total Outstanding Balance (₹)', Number(data.summary.outstandingUdhaar) || 0],
     [],
     ['Collection Performance', 'Value (₹)'],
     ['Gross Collections', Number(data.summary.grossCollections) || 0],
@@ -250,20 +251,20 @@ export function exportCompleteWorkbook(data: {
   ];
 
   data.summary.paymentModeTotals.forEach((pm) => {
-    summaryAoa.push([pm.mode.toUpperCase(), pm.amount, pm.count]);
+    summaryAoa.push([formatPaymentModeUpper(pm.mode), pm.amount, pm.count]);
   });
 
   const summaryWs = XLSX.utils.aoa_to_sheet(summaryAoa);
   summaryWs['!cols'] = [{ wch: 32 }, { wch: 22 }, { wch: 14 }];
   XLSX.utils.book_append_sheet(workbook, summaryWs, 'Summary');
 
-  // --- Sheet 3: Udhaar ---
+  // --- Sheet 3: Credit Ledger ---
   const udhaarHeaders = [
     'Customer Name',
     'Phone',
-    'Total Udhaar (₹)',
+    'Total Credit (₹)',
     'Total Collected (₹)',
-    'Outstanding (₹)',
+    'Outstanding Balance (₹)',
     'Last Transaction Date',
   ];
   const udhaarRows = data.customers.map((c) => [
@@ -275,8 +276,8 @@ export function exportCompleteWorkbook(data: {
     sanitizeCellValue(c.last_transaction_date || '—'),
   ]);
   const udhaarWs = XLSX.utils.aoa_to_sheet([udhaarHeaders, ...udhaarRows]);
-  udhaarWs['!cols'] = [{ wch: 24 }, { wch: 16 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 22 }];
-  XLSX.utils.book_append_sheet(workbook, udhaarWs, 'Udhaar');
+  udhaarWs['!cols'] = [{ wch: 24 }, { wch: 16 }, { wch: 18 }, { wch: 18 }, { wch: 22 }, { wch: 22 }];
+  XLSX.utils.book_append_sheet(workbook, udhaarWs, 'Credit Ledger');
 
   // --- Sheet 4: Collections ---
   const collectionHeaders = [
@@ -295,7 +296,7 @@ export function exportCompleteWorkbook(data: {
       sanitizeCellValue(col.entry_date || col.created_at?.slice(0, 10)),
       sanitizeCellValue(col.customer?.name || col.customer_name || 'Walk-in'),
       Number(col.amount) || 0,
-      sanitizeCellValue(col.payment_mode?.toUpperCase()),
+      sanitizeCellValue(formatPaymentModeUpper(col.payment_mode)),
       isReversed ? 'REVERSED' : 'ACTIVE',
       sanitizeCellValue(col.recorded_by_profile?.full_name || 'Staff'),
     ];

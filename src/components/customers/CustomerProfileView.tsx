@@ -1,11 +1,23 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { supabase } from '../../lib/supabase';
 import type { CustomerWithStats, CustomerLedgerEntry, BillWithDetails, ShopSettings } from '../../types';
-import { BillDetailModal } from '../register/BillDetailModal';
-import { CustomerModal } from './CustomerModal';
-import { CollectPaymentModal } from '../collections/CollectPaymentModal';
-import { ReverseCollectionModal } from '../collections/ReverseCollectionModal';
-import { RefundModal } from '../collections/RefundModal';
+import { formatPaymentModeUpper } from '../../utils/paymentModeUtils';
+
+const BillDetailModal = lazy(() =>
+  import('../register/BillDetailModal').then((m) => ({ default: m.BillDetailModal }))
+);
+const CustomerModal = lazy(() =>
+  import('./CustomerModal').then((m) => ({ default: m.CustomerModal }))
+);
+const CollectPaymentModal = lazy(() =>
+  import('../collections/CollectPaymentModal').then((m) => ({ default: m.CollectPaymentModal }))
+);
+const ReverseCollectionModal = lazy(() =>
+  import('../collections/ReverseCollectionModal').then((m) => ({ default: m.ReverseCollectionModal }))
+);
+const RefundModal = lazy(() =>
+  import('../collections/RefundModal').then((m) => ({ default: m.RefundModal }))
+);
 
 interface CustomerProfileViewProps {
   customerId: string;
@@ -39,40 +51,70 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
       setLoading(true);
       setError(null);
 
-      // 1. Fetch customer info
-      const { data: custData, error: custErr } = await supabase
-        .from('customers')
-        .select('*')
-        .eq('id', customerId)
-        .single();
+      // Parallel fetch of customer info, balance, bills, and ledger entries
+      const [custRes, balanceRes, billsRes, ledgerRes] = await Promise.all([
+        supabase
+          .from('customers')
+          .select('id, name, phone, address, is_active, created_at, updated_at')
+          .eq('id', customerId)
+          .single(),
+        supabase
+          .from('customer_balances')
+          .select('outstanding_balance')
+          .eq('customer_id', customerId)
+          .maybeSingle(),
+        supabase
+          .from('bills')
+          .select(`
+            id,
+            bill_number,
+            bill_date,
+            customer_id,
+            total_amount,
+            payment_mode,
+            status,
+            created_by,
+            cancelled_by,
+            cancelled_at,
+            cancellation_reason,
+            notes,
+            created_at,
+            updated_at,
+            customer:customers(id, name, phone, address),
+            created_by_profile:profiles!bills_created_by_fkey(full_name, username),
+            cancelled_by_profile:profiles!bills_cancelled_by_fkey(full_name, username),
+            bill_items(id, bill_id, product_id, product_name, unit, quantity, unit_price, total_price, sort_order)
+          `)
+          .eq('customer_id', customerId)
+          .order('bill_date', { ascending: false }),
+        supabase
+          .from('customer_ledger')
+          .select(`
+            id,
+            customer_id,
+            bill_id,
+            entry_type,
+            amount,
+            payment_mode,
+            entry_date,
+            recorded_by,
+            reference_ledger_id,
+            notes,
+            created_at,
+            bill:bills(id, bill_number, bill_date, total_amount, payment_mode, status),
+            recorded_by_profile:profiles!customer_ledger_recorded_by_fkey(full_name, username)
+          `)
+          .eq('customer_id', customerId)
+          .order('created_at', { ascending: true }),
+      ]);
 
-      if (custErr) throw custErr;
+      if (custRes.error) throw custRes.error;
+      if (billsRes.error) throw billsRes.error;
+      if (ledgerRes.error) throw ledgerRes.error;
 
-      // 2. Fetch outstanding balance from customer_balances view
-      const { data: balanceData } = await supabase
-        .from('customer_balances')
-        .select('outstanding_balance')
-        .eq('customer_id', customerId)
-        .maybeSingle();
-
-      const outstanding = Number(balanceData?.outstanding_balance) || 0;
-
-      // 3. Fetch customer bills with items
-      const { data: billsData, error: billsErr } = await supabase
-        .from('bills')
-        .select(`
-          *,
-          customer:customers(id, name, phone, address),
-          created_by_profile:profiles!bills_created_by_fkey(full_name, username),
-          cancelled_by_profile:profiles!bills_cancelled_by_fkey(full_name, username),
-          bill_items(*)
-        `)
-        .eq('customer_id', customerId)
-        .order('bill_date', { ascending: false });
-
-      if (billsErr) throw billsErr;
-
-      const bills = (billsData as BillWithDetails[]) || [];
+      const custData = custRes.data;
+      const outstanding = Number(balanceRes.data?.outstanding_balance) || 0;
+      const bills = (billsRes.data as unknown as BillWithDetails[]) || [];
 
       let totalPurchases = 0;
       let totalUdhaar = 0;
@@ -90,23 +132,10 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
         }
       });
 
-      // 4. Fetch customer ledger entries (sorted earliest to latest for running balance)
-      const { data: ledgerData, error: ledgerErr } = await supabase
-        .from('customer_ledger')
-        .select(`
-          *,
-          bill:bills(id, bill_number, bill_date, total_amount, payment_mode, status),
-          recorded_by_profile:profiles!customer_ledger_recorded_by_fkey(full_name, username)
-        `)
-        .eq('customer_id', customerId)
-        .order('created_at', { ascending: true });
-
-      if (ledgerErr) throw ledgerErr;
-
       let running = 0;
       let totalCollections = 0;
 
-      const calculatedLedger: CustomerLedgerEntry[] = (ledgerData || []).map((entry) => {
+      const calculatedLedger: CustomerLedgerEntry[] = (ledgerRes.data || []).map((entry: any) => {
         const amt = Number(entry.amount) || 0;
         if (
           entry.entry_type === 'debit_sale' ||
@@ -178,9 +207,9 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
           id: `col-${l.id}`,
           date: l.entry_date || l.created_at,
           amount: Number(l.amount),
-          method: l.payment_mode ? l.payment_mode.toUpperCase() : 'Cash',
-          type: 'Udhaar Collection',
-          reference: l.bill?.bill_number ? `Bill #${l.bill.bill_number}` : 'Khata Settlement',
+          method: l.payment_mode ? formatPaymentModeUpper(l.payment_mode) : 'CASH',
+          type: 'Credit Collection',
+          reference: l.bill?.bill_number ? `Bill #${l.bill.bill_number}` : 'Ledger Settlement',
           notes: l.notes,
         });
       }
@@ -193,7 +222,7 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
           id: `bill-${b.id}`,
           date: b.bill_date,
           amount: Number(b.total_amount),
-          method: b.payment_mode.toUpperCase(),
+          method: formatPaymentModeUpper(b.payment_mode),
           type: 'Direct POS Payment',
           reference: `Bill #${b.bill_number}`,
           notes: b.notes,
@@ -321,7 +350,7 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
               className="px-3.5 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-lg shadow-sm flex items-center gap-1.5 transition"
             >
               <span className="material-symbols-outlined text-[16px]">price_check</span>
-              <span>Collect Udhaar</span>
+              <span>Collect Payment</span>
             </button>
           )}
         </div>
@@ -485,7 +514,7 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
             }`}
           >
             <span className="material-symbols-outlined text-[16px]">menu_book</span>
-            <span>E. Udhaar Khata Ledger ({ledgerEntries.length})</span>
+            <span>E. Credit Ledger ({ledgerEntries.length})</span>
           </button>
         </div>
 
@@ -580,7 +609,7 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
                                     : 'bg-blue-100 text-blue-800'
                                 }`}
                               >
-                                {bill.payment_mode}
+                                {formatPaymentModeUpper(bill.payment_mode)}
                               </span>
                             </td>
                             <td className="py-2.5 px-3 text-right font-mono font-bold text-text-primary whitespace-nowrap">
@@ -670,7 +699,7 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
                           <td className="py-2.5 px-3 font-semibold text-text-primary whitespace-nowrap">
                             <span
                               className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                                pmt.type === 'Udhaar Collection'
+                                pmt.type === 'Credit Collection'
                                   ? 'bg-amber-100 text-amber-800'
                                   : 'bg-emerald-100 text-emerald-800'
                               }`}
@@ -699,7 +728,7 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
             </div>
           )}
 
-          {/* SECTION E: Udhaar History (Customer Ledger) */}
+          {/* SECTION E: Credit History (Customer Ledger) */}
           {activeTab === 'udhaar' && (
             <div className="space-y-3">
               <div className="flex items-center justify-between pb-1">
@@ -708,7 +737,7 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
                     Customer Ledger &amp; Running Balance
                   </h3>
                   <p className="text-[11px] text-text-muted">
-                    Double-entry Khata ledger tracking credit sales, collections, reversals, and refunds
+                    Double-entry customer ledger tracking credit sales, collections, reversals, and refunds
                   </p>
                 </div>
 
@@ -727,7 +756,7 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
               {ledgerEntries.length === 0 ? (
                 <div className="p-8 text-center text-text-muted bg-light-background rounded-lg border border-border">
                   <span className="material-symbols-outlined text-3xl mb-1 text-zinc-400">menu_book</span>
-                  <p className="text-xs">No Udhaar credit or collection entries recorded for this account.</p>
+                  <p className="text-xs">No credit or collection entries recorded for this account.</p>
                 </div>
               ) : (
                 <div className="overflow-x-auto border border-border rounded-lg">
@@ -835,66 +864,76 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
 
       {/* Bill Detail / Thermal Receipt Modal */}
       {selectedBillForDetail && (
-        <BillDetailModal
-          bill={selectedBillForDetail}
-          isOpen={true}
-          onClose={() => setSelectedBillForDetail(null)}
-          onEditClick={() => {}}
-          onCancelClick={() => {}}
-          shopSettings={shopSettings}
-        />
+        <Suspense fallback={null}>
+          <BillDetailModal
+            bill={selectedBillForDetail}
+            isOpen={true}
+            onClose={() => setSelectedBillForDetail(null)}
+            onEditClick={() => {}}
+            onCancelClick={() => {}}
+            shopSettings={shopSettings}
+          />
+        </Suspense>
       )}
 
       {/* Edit Customer Profile Modal */}
       {isEditModalOpen && (
-        <CustomerModal
-          isOpen={isEditModalOpen}
-          customer={customer}
-          onClose={() => setIsEditModalOpen(false)}
-          onSuccess={() => {
-            setIsEditModalOpen(false);
-            loadProfileData();
-          }}
-        />
+        <Suspense fallback={null}>
+          <CustomerModal
+            isOpen={isEditModalOpen}
+            customer={customer}
+            onClose={() => setIsEditModalOpen(false)}
+            onSuccess={() => {
+              setIsEditModalOpen(false);
+              loadProfileData();
+            }}
+          />
+        </Suspense>
       )}
 
       {/* Collect Udhaar Payment Modal */}
       {isCollectModalOpen && customer && (
-        <CollectPaymentModal
-          isOpen={isCollectModalOpen}
-          preselectedCustomerId={customer.id}
-          onClose={() => setIsCollectModalOpen(false)}
-          onSuccess={() => {
-            setIsCollectModalOpen(false);
-            loadProfileData();
-          }}
-        />
+        <Suspense fallback={null}>
+          <CollectPaymentModal
+            isOpen={isCollectModalOpen}
+            preselectedCustomerId={customer.id}
+            onClose={() => setIsCollectModalOpen(false)}
+            onSuccess={() => {
+              setIsCollectModalOpen(false);
+              loadProfileData();
+            }}
+          />
+        </Suspense>
       )}
 
       {/* Reverse Collection Modal */}
       {collectionToReverse && (
-        <ReverseCollectionModal
-          isOpen={Boolean(collectionToReverse)}
-          collection={collectionToReverse}
-          onClose={() => setCollectionToReverse(null)}
-          onSuccess={() => {
-            setCollectionToReverse(null);
-            loadProfileData();
-          }}
-        />
+        <Suspense fallback={null}>
+          <ReverseCollectionModal
+            isOpen={Boolean(collectionToReverse)}
+            collection={collectionToReverse}
+            onClose={() => setCollectionToReverse(null)}
+            onSuccess={() => {
+              setCollectionToReverse(null);
+              loadProfileData();
+            }}
+          />
+        </Suspense>
       )}
 
       {/* Refund Modal */}
       {isRefundModalOpen && (
-        <RefundModal
-          isOpen={isRefundModalOpen}
-          customer={customer}
-          onClose={() => setIsRefundModalOpen(false)}
-          onSuccess={() => {
-            setIsRefundModalOpen(false);
-            loadProfileData();
-          }}
-        />
+        <Suspense fallback={null}>
+          <RefundModal
+            isOpen={isRefundModalOpen}
+            customer={customer}
+            onClose={() => setIsRefundModalOpen(false)}
+            onSuccess={() => {
+              setIsRefundModalOpen(false);
+              loadProfileData();
+            }}
+          />
+        </Suspense>
       )}
     </div>
   );

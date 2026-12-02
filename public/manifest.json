@@ -1,7 +1,7 @@
 {
-  "name": "Sales Register & Digital Khata",
+  "name": "Sales Register & Digital Ledger",
   "short_name": "Sales Register",
-  "description": "Fast POS billing, Sales Register, Digital Udhaar Khata and Ledger management system.",
+  "description": "Fast POS billing, Sales Register, Credit Accounts and Digital Ledger management system.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

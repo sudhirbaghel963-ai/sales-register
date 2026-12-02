@@ -1,38 +1,50 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import type { Bill } from '../../types';
 
 interface CalmOrdersTableProps {
   bills: Bill[];
+  isLoading?: boolean;
   onViewBill: (bill: Bill) => void;
   onPrintThermal: (bill: Bill) => void;
 }
 
-export const CalmOrdersTable: React.FC<CalmOrdersTableProps> = ({
+export const CalmOrdersTable: React.FC<CalmOrdersTableProps> = React.memo(({
   bills,
+  isLoading = false,
   onViewBill,
   onPrintThermal,
 }) => {
   const [activeTab, setActiveTab] = useState<'all' | 'completed' | 'udhaar' | 'cancelled'>('all');
   const [filterQuery, setFilterQuery] = useState('');
 
-  const completedCount = bills.filter((b) => b.status === 'completed').length;
-  const udhaarCount = bills.filter((b) => b.payment_mode === 'udhaar').length;
-  const cancelledCount = bills.filter((b) => b.status === 'cancelled').length;
-
-  const filteredBills = bills.filter((bill) => {
-    if (activeTab === 'completed' && bill.status !== 'completed') return false;
-    if (activeTab === 'cancelled' && bill.status !== 'cancelled') return false;
-    if (activeTab === 'udhaar' && bill.payment_mode !== 'udhaar') return false;
-
-    if (filterQuery) {
-      const q = filterQuery.toLowerCase();
-      const matchNumber = bill.bill_number.toLowerCase().includes(q);
-      const matchCustomer = (bill.customer_name || '').toLowerCase().includes(q);
-      const matchItems = (bill.items_summary || '').toLowerCase().includes(q);
-      return matchNumber || matchCustomer || matchItems;
+  const { completedCount, udhaarCount, cancelledCount } = useMemo(() => {
+    let completed = 0;
+    let udhaar = 0;
+    let cancelled = 0;
+    for (const b of bills) {
+      if (b.status === 'completed') completed++;
+      else if (b.status === 'cancelled') cancelled++;
+      if (b.payment_mode === 'udhaar') udhaar++;
     }
-    return true;
-  });
+    return { completedCount: completed, udhaarCount: udhaar, cancelledCount: cancelled };
+  }, [bills]);
+
+  const filteredBills = useMemo(() => {
+    const q = filterQuery.trim().toLowerCase();
+    return bills.filter((bill) => {
+      if (activeTab === 'completed' && bill.status !== 'completed') return false;
+      if (activeTab === 'cancelled' && bill.status !== 'cancelled') return false;
+      if (activeTab === 'udhaar' && bill.payment_mode !== 'udhaar') return false;
+
+      if (q) {
+        const matchNumber = bill.bill_number.toLowerCase().includes(q);
+        const matchCustomer = (bill.customer_name || '').toLowerCase().includes(q);
+        const matchItems = (bill.items_summary || '').toLowerCase().includes(q);
+        return matchNumber || matchCustomer || matchItems;
+      }
+      return true;
+    });
+  }, [bills, activeTab, filterQuery]);
 
   const getStatusBadge = (status: string) => {
     if (status === 'completed') {
@@ -58,7 +70,7 @@ export const CalmOrdersTable: React.FC<CalmOrdersTableProps> = ({
       case 'cash':
         return <span className="text-[11px] font-semibold px-2 py-0.5 rounded-cm-pill bg-cm-surface-subtle text-cm-text border border-cm-border">Cash</span>;
       case 'udhaar':
-        return <span className="text-[11px] font-semibold px-2 py-0.5 rounded-cm-pill bg-cm-badge-pending-bg text-cm-badge-pending-text">Udhaar</span>;
+        return <span className="text-[11px] font-semibold px-2 py-0.5 rounded-cm-pill bg-cm-badge-pending-bg text-cm-badge-pending-text">Credit</span>;
       case 'card':
         return <span className="text-[11px] font-semibold px-2 py-0.5 rounded-cm-pill bg-cm-badge-neutral-bg text-cm-badge-neutral-text">Card</span>;
       case 'bank_transfer':
@@ -149,7 +161,7 @@ export const CalmOrdersTable: React.FC<CalmOrdersTableProps> = ({
                 : 'border-transparent text-cm-text-muted hover:text-cm-text'
             }`}
           >
-            Udhaar ({udhaarCount})
+            Credit ({udhaarCount})
           </button>
           <button
             type="button"
@@ -193,8 +205,14 @@ export const CalmOrdersTable: React.FC<CalmOrdersTableProps> = ({
         </div>
       </div>
 
-      {/* Main Content: Either Empty State or Populated Table */}
-      {filteredBills.length === 0 ? (
+      {/* Main Content: Either Skeleton, Empty State or Populated Table */}
+      {isLoading && bills.length === 0 ? (
+        <div className="p-4 space-y-2.5">
+          {[1, 2, 3, 4].map((row) => (
+            <div key={row} className="h-10 bg-cm-divider/50 rounded-cm-input animate-pulse" />
+          ))}
+        </div>
+      ) : filteredBills.length === 0 ? (
         <div className="py-12 px-4 text-center">
           <div className="w-12 h-12 rounded-full bg-cm-surface-subtle border border-cm-border mx-auto flex items-center justify-center text-cm-text-disabled mb-3">
             <span className="material-symbols-outlined text-[24px]">receipt_long</span>
@@ -320,4 +338,4 @@ export const CalmOrdersTable: React.FC<CalmOrdersTableProps> = ({
       )}
     </div>
   );
-};
+});

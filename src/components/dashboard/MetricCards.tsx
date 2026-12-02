@@ -52,7 +52,7 @@ export const MetricCards: React.FC<MetricCardsProps> = ({ stats }) => {
         <article className="bg-light-surface border border-border hover:border-border-strong rounded-xl p-5 shadow-[0_1px_3px_0_rgba(15,23,42,0.04)] transition">
           <header className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
-              Udhaar Recovered
+              Credit Collected
             </span>
             <span className="p-1.5 rounded-md bg-info-subtle text-info-dark">
               <span className="material-symbols-outlined text-[18px]">price_check</span>
@@ -71,7 +71,7 @@ export const MetricCards: React.FC<MetricCardsProps> = ({ stats }) => {
         <article className="bg-light-surface border border-border hover:border-danger/40 rounded-xl p-5 shadow-[0_1px_3px_0_rgba(15,23,42,0.04)] transition relative overflow-hidden bg-gradient-to-br from-light-surface to-danger-subtle/20">
           <header className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-danger-dark">
-              Market Credit (Udhaar)
+              Market Credit (Receivable)
             </span>
             <span className="p-1.5 rounded-md bg-danger-subtle text-danger-dark">
               <span className="material-symbols-outlined text-[18px]">pending_actions</span>
@@ -121,13 +121,13 @@ export const MetricCards: React.FC<MetricCardsProps> = ({ stats }) => {
             ₹{stats.today_udhaar_collections.toLocaleString('en-IN', { minimumFractionDigits: 0 })}
           </div>
           <span className="text-[10px] text-info font-mono mt-1 block">
-            Udhaar paid
+            Credit paid
           </span>
         </article>
 
         <article className="bg-light-surface border border-border rounded-xl p-3.5 shadow-[0_1px_3px_0_rgba(15,23,42,0.04)] bg-gradient-to-br from-light-surface to-danger-subtle/30">
           <span className="text-[10px] font-semibold uppercase tracking-wider text-danger-dark block mb-1">
-            Udhaar Due
+            Credit Due
           </span>
           <div className="font-mono text-base font-bold text-danger-dark tracking-tight">
             ₹{stats.total_outstanding_udhaar.toLocaleString('en-IN', { minimumFractionDigits: 0 })}

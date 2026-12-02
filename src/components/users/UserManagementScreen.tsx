@@ -1,7 +1,10 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
 import { supabase } from '../../lib/supabase';
 import { useAuth, type UserProfile } from '../../context/AuthContext';
-import { CreateUserModal } from './CreateUserModal';
+
+const CreateUserModal = lazy(() =>
+  import('./CreateUserModal').then((m) => ({ default: m.CreateUserModal }))
+);
 
 export const UserManagementScreen: React.FC = () => {
   const { profile: currentUserProfile, isAdmin } = useAuth();
@@ -26,7 +29,7 @@ export const UserManagementScreen: React.FC = () => {
 
       const { data, error: err } = await supabase
         .from('profiles')
-        .select('*')
+        .select('id, username, full_name, role, is_active, created_at')
         .order('created_at', { ascending: false });
 
       if (err) throw err;
@@ -45,22 +48,7 @@ export const UserManagementScreen: React.FC = () => {
     }
   }, [isAdmin, loadUsers]);
 
-  // If not admin, render access denied guard
-  if (!isAdmin) {
-    return (
-      <div className="bg-white border border-border rounded-xl p-10 text-center space-y-3 max-w-lg mx-auto shadow-xs">
-        <span className="material-symbols-outlined text-4xl text-amber-600">lock</span>
-        <h2 className="text-base font-bold text-text-primary">
-          Administrator Access Required
-        </h2>
-        <p className="text-xs text-text-muted">
-          User management and credential administration is restricted to active system administrators.
-        </p>
-      </div>
-    );
-  }
-
-  // Filter users
+  // Filter users (always declared before early returns to satisfy Rules of Hooks)
   const filteredUsers = useMemo(() => {
     return users.filter((u) => {
       if (searchQuery.trim()) {
@@ -76,6 +64,21 @@ export const UserManagementScreen: React.FC = () => {
       return true;
     });
   }, [users, searchQuery, statusFilter]);
+
+  // If not admin, render access denied guard
+  if (!isAdmin) {
+    return (
+      <div className="bg-white border border-border rounded-xl p-10 text-center space-y-3 max-w-lg mx-auto shadow-xs">
+        <span className="material-symbols-outlined text-4xl text-amber-600">lock</span>
+        <h2 className="text-base font-bold text-text-primary">
+          Administrator Access Required
+        </h2>
+        <p className="text-xs text-text-muted">
+          User management and credential administration is restricted to active system administrators.
+        </p>
+      </div>
+    );
+  }
 
   // Execute Toggle User Status via rpc_admin_toggle_user_status
   const handleToggleStatus = async () => {
@@ -437,11 +440,13 @@ export const UserManagementScreen: React.FC = () => {
 
       {/* Create User Modal */}
       {isCreateModalOpen && (
-        <CreateUserModal
-          isOpen={true}
-          onClose={() => setIsCreateModalOpen(false)}
-          onSuccess={loadUsers}
-        />
+        <Suspense fallback={null}>
+          <CreateUserModal
+            isOpen={true}
+            onClose={() => setIsCreateModalOpen(false)}
+            onSuccess={loadUsers}
+          />
+        </Suspense>
       )}
     </div>
   );

@@ -72,7 +72,7 @@ export const PaymentDistribution: React.FC<PaymentDistributionProps> = ({ data }
                 <span className="material-symbols-outlined text-info text-[18px]">payments</span>
                 Quick Debt Collection
               </h3>
-              <p className="text-xs text-text-muted">Record payment towards customer Udhaar</p>
+              <p className="text-xs text-text-muted">Record payment towards customer balance</p>
             </div>
             <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-info-subtle text-info-dark uppercase">
               Separate Flow
@@ -131,7 +131,7 @@ export const PaymentDistribution: React.FC<PaymentDistributionProps> = ({ data }
         </div>
 
         <div className="mt-4 pt-3 border-t border-border-subtle flex items-center justify-between">
-          <span className="text-[11px] text-text-muted">Updates Khata ledger automatically</span>
+          <span className="text-[11px] text-text-muted">Updates customer ledger automatically</span>
           <button
             type="button"
             className="px-3.5 py-1.5 bg-info hover:bg-info-dark active:scale-[0.98] text-white text-xs font-semibold rounded-lg shadow-sm transition"

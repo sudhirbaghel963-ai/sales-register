@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
+import { emitCacheInvalidation, getCustomersWithBalances } from '../../lib/appCache';
 import type { Customer, PaymentMode, PersistedCollectionResult, ShopSettings } from '../../types';
 import { CollectionReceiptModal } from './CollectionReceiptModal';
 
@@ -50,22 +51,13 @@ export const CollectPaymentModal: React.FC<CollectPaymentModalProps> = ({
 
       const loadCustomersWithBalances = async () => {
         try {
-          const [cRes, bRes] = await Promise.all([
-            supabase.from('customers').select('*').order('name'),
-            supabase.from('customer_balances').select('*'),
-          ]);
-
-          const balanceMap = new Map<string, number>();
-          (bRes.data || []).forEach((b) => {
-            balanceMap.set(b.customer_id, Number(b.outstanding_balance) || 0);
-          });
-
-          const enriched = (cRes.data || []).map((c) => ({
-            ...c,
-            outstanding_balance: balanceMap.get(c.id) || 0,
-          }));
-
-          setCustomers(enriched);
+          const list = await getCustomersWithBalances(true);
+          setCustomers(
+            list.map((c) => ({
+              ...c,
+              outstanding_balance: Number(c.current_balance) || 0,
+            }))
+          );
         } catch (err) {
           console.warn('Failed to load customers for payment collection:', err);
         }
@@ -122,7 +114,7 @@ export const CollectPaymentModal: React.FC<CollectPaymentModalProps> = ({
     }
 
     if (paymentMode === 'udhaar') {
-      setError('Udhaar cannot be used as a payment mode to collect debt.');
+      setError('Credit (On Account) cannot be used as a payment mode to collect debt.');
       return;
     }
 
@@ -157,6 +149,7 @@ export const CollectPaymentModal: React.FC<CollectPaymentModalProps> = ({
         created_at: new Date().toISOString(),
       };
 
+      emitCacheInvalidation('collection_mutated');
       onSuccess(receiptResult);
       setCreatedReceipt(receiptResult);
     } catch (err: any) {
@@ -178,7 +171,7 @@ export const CollectPaymentModal: React.FC<CollectPaymentModalProps> = ({
                 <span className="material-symbols-outlined text-[20px] text-emerald-700">
                   price_check
                 </span>
-                <h3 className="text-sm font-bold text-text-primary">Collect Khata Payment</h3>
+                <h3 className="text-sm font-bold text-text-primary">Collect Customer Payment</h3>
               </div>
               <button
                 onClick={onClose}

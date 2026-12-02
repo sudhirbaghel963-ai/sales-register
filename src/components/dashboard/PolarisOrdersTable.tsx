@@ -56,7 +56,7 @@ export const PolarisOrdersTable: React.FC<PolarisOrdersTableProps> = ({
       case 'cash':
         return <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 uppercase">Cash</span>;
       case 'udhaar':
-        return <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-red-50 text-red-700 uppercase">Udhaar</span>;
+        return <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-red-50 text-red-700 uppercase">Credit</span>;
       case 'card':
         return <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 uppercase">Card</span>;
       case 'bank_transfer':
@@ -99,7 +99,7 @@ export const PolarisOrdersTable: React.FC<PolarisOrdersTableProps> = ({
                 : 'border-transparent text-polaris-text-subdued hover:text-polaris-text'
             }`}
           >
-            Udhaar (Credit)
+            Credit (On Account)
           </button>
           <button
             onClick={() => setActiveTab('cancelled')}

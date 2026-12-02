@@ -1,10 +1,20 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
 import { supabase } from '../../lib/supabase';
+import { subscribeCacheInvalidation } from '../../lib/appCache';
 import type { CustomerWithStats } from '../../types';
-import { CustomerModal } from './CustomerModal';
-import { CustomerProfileView } from './CustomerProfileView';
 
-export const CustomersDirectoryScreen: React.FC = () => {
+const CustomerModal = lazy(() =>
+  import('./CustomerModal').then((m) => ({ default: m.CustomerModal }))
+);
+const CustomerProfileView = lazy(() =>
+  import('./CustomerProfileView').then((m) => ({ default: m.CustomerProfileView }))
+);
+
+interface CustomersDirectoryScreenProps {
+  isActive?: boolean;
+}
+
+export const CustomersDirectoryScreen: React.FC<CustomersDirectoryScreenProps> = ({ isActive = true }) => {
   const [customers, setCustomers] = useState<CustomerWithStats[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -23,48 +33,50 @@ export const CustomersDirectoryScreen: React.FC = () => {
   // Add customer modal
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
 
-  // Load ALL customers from database along with stats
+  const isActiveRef = useRef(isActive);
+  isActiveRef.current = isActive;
+  const needsRefreshRef = useRef(false);
+
+  // Load ALL customers from database along with stats in parallel
   const loadCustomers = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
+      needsRefreshRef.current = false;
 
-      // 1. Fetch all customers
-      const { data: custData, error: custErr } = await supabase
-        .from('customers')
-        .select('*')
-        .order('name', { ascending: true });
+      // Parallel fetch of customers, balances, and completed customer bills
+      const [custRes, balRes, billsRes] = await Promise.all([
+        supabase
+          .from('customers')
+          .select('id, name, phone, address, is_active, created_at, updated_at')
+          .order('name', { ascending: true }),
+        supabase
+          .from('customer_balances')
+          .select('customer_id, outstanding_balance'),
+        supabase
+          .from('bills')
+          .select('customer_id, total_amount, payment_mode, bill_date')
+          .eq('status', 'completed')
+          .not('customer_id', 'is', null),
+      ]);
 
-      if (custErr) throw custErr;
-
-      // 2. Fetch balances from customer_balances view
-      const { data: balanceData, error: balErr } = await supabase
-        .from('customer_balances')
-        .select('*');
-
-      if (balErr) throw balErr;
+      if (custRes.error) throw custRes.error;
+      if (balRes.error) throw balRes.error;
+      if (billsRes.error) throw billsRes.error;
 
       const balanceMap = new Map<string, number>();
-      (balanceData || []).forEach((b) => {
+      (balRes.data || []).forEach((b: any) => {
         balanceMap.set(b.customer_id, Number(b.outstanding_balance) || 0);
       });
 
-      // 3. Fetch completed bills per customer to calculate purchases
-      const { data: billsData, error: billsErr } = await supabase
-        .from('bills')
-        .select('customer_id, total_amount, payment_mode, status, bill_date')
-        .not('customer_id', 'is', null);
-
-      if (billsErr) throw billsErr;
-
-      // Aggregate purchases per customer (excluding cancelled bills!)
+      // Aggregate purchases per customer (already filtered to status === 'completed' in SQL)
       const purchaseMap = new Map<
         string,
         { total: number; udhaar: number; count: number; lastPurchaseDate: string | null }
       >();
 
-      (billsData || []).forEach((b) => {
-        if (b.status === 'completed' && b.customer_id) {
+      (billsRes.data || []).forEach((b: any) => {
+        if (b.customer_id) {
           const cur = purchaseMap.get(b.customer_id) || {
             total: 0,
             udhaar: 0,
@@ -85,7 +97,7 @@ export const CustomersDirectoryScreen: React.FC = () => {
       });
 
       // Merge into CustomerWithStats for all customers
-      const enriched: CustomerWithStats[] = (custData || []).map((c) => {
+      const enriched: CustomerWithStats[] = (custRes.data || []).map((c: any) => {
         const p = purchaseMap.get(c.id) || {
           total: 0,
           udhaar: 0,
@@ -116,7 +128,25 @@ export const CustomersDirectoryScreen: React.FC = () => {
 
   useEffect(() => {
     loadCustomers();
+
+    const unsub = subscribeCacheInvalidation((scopes) => {
+      if (scopes.has('bills') || scopes.has('ledger') || scopes.has('customers') || scopes.has('all')) {
+        if (isActiveRef.current) {
+          loadCustomers();
+        } else {
+          needsRefreshRef.current = true;
+        }
+      }
+    });
+
+    return unsub;
   }, [loadCustomers]);
+
+  useEffect(() => {
+    if (isActive && needsRefreshRef.current) {
+      loadCustomers();
+    }
+  }, [isActive, loadCustomers]);
 
   // Filtered & Sorted customers
   const filteredAndSortedCustomers = useMemo(() => {
@@ -182,13 +212,19 @@ export const CustomersDirectoryScreen: React.FC = () => {
   // If a customer is selected, show their full Customer Profile View
   if (selectedCustomerId) {
     return (
-      <CustomerProfileView
-        customerId={selectedCustomerId}
-        onBack={() => {
-          setSelectedCustomerId(null);
-          loadCustomers();
-        }}
-      />
+      <Suspense fallback={
+        <div className="py-12 text-center">
+          <div className="w-6 h-6 border-2 border-cm-primary border-t-transparent rounded-full animate-spin mx-auto" />
+        </div>
+      }>
+        <CustomerProfileView
+          customerId={selectedCustomerId}
+          onBack={() => {
+            setSelectedCustomerId(null);
+            loadCustomers();
+          }}
+        />
+      </Suspense>
     );
   }
 
@@ -216,7 +252,7 @@ export const CustomersDirectoryScreen: React.FC = () => {
           className="h-8 px-3.5 bg-cm-primary hover:bg-cm-primary-hover active:scale-[0.98] text-white text-xs font-semibold rounded-cm-input transition flex items-center gap-1.5 shadow-sm shrink-0"
         >
           <span className="material-symbols-outlined text-[16px]">person_add</span>
-          <span>+ Add Customer</span>
+          <span>Add Customer</span>
         </button>
       </div>
 
@@ -273,7 +309,7 @@ export const CustomersDirectoryScreen: React.FC = () => {
           <span className="font-mono text-xl font-extrabold text-amber-800 block mt-1">
             {formatINR(summaryKPIs.totalOutstandingSum)}
           </span>
-          <span className="text-[10px] text-amber-800 font-semibold">Active Udhaar balance</span>
+          <span className="text-[10px] text-amber-800 font-semibold">Active credit balance</span>
         </div>
       </div>
 
@@ -342,7 +378,7 @@ export const CustomersDirectoryScreen: React.FC = () => {
                     <th className="py-2.5 px-3">Phone Number</th>
                     <th className="py-2.5 px-3 text-center">Total Purchases</th>
                     <th className="py-2.5 px-3 text-right">Purchase Value</th>
-                    <th className="py-2.5 px-3 text-right">Udhaar Balance</th>
+                    <th className="py-2.5 px-3 text-right">Outstanding Balance</th>
                     <th className="py-2.5 px-3">Last Purchase</th>
                     <th className="py-2.5 px-3 text-center">Action</th>
                   </tr>
@@ -441,14 +477,16 @@ export const CustomersDirectoryScreen: React.FC = () => {
 
       {/* Add Customer Modal */}
       {isAddModalOpen && (
-        <CustomerModal
-          isOpen={isAddModalOpen}
-          onClose={() => setIsAddModalOpen(false)}
-          onSuccess={() => {
-            setIsAddModalOpen(false);
-            loadCustomers();
-          }}
-        />
+        <Suspense fallback={null}>
+          <CustomerModal
+            isOpen={isAddModalOpen}
+            onClose={() => setIsAddModalOpen(false)}
+            onSuccess={() => {
+              setIsAddModalOpen(false);
+              loadCustomers();
+            }}
+          />
+        </Suspense>
       )}
     </div>
   );

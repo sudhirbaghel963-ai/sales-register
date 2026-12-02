@@ -1,11 +1,24 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
 import { supabase } from '../../lib/supabase';
+import { getShopSettings, subscribeCacheInvalidation } from '../../lib/appCache';
 import type { CollectionRecord, CollectionAuditLog, ShopSettings } from '../../types';
-import { CollectPaymentModal } from './CollectPaymentModal';
-import { CollectionReceiptModal } from './CollectionReceiptModal';
-import { ReverseCollectionModal } from './ReverseCollectionModal';
+import { formatPaymentModeUpper } from '../../utils/paymentModeUtils';
 
-export const CollectionsHistoryScreen: React.FC = () => {
+const CollectPaymentModal = lazy(() =>
+  import('./CollectPaymentModal').then((m) => ({ default: m.CollectPaymentModal }))
+);
+const CollectionReceiptModal = lazy(() =>
+  import('./CollectionReceiptModal').then((m) => ({ default: m.CollectionReceiptModal }))
+);
+const ReverseCollectionModal = lazy(() =>
+  import('./ReverseCollectionModal').then((m) => ({ default: m.ReverseCollectionModal }))
+);
+
+interface CollectionsHistoryScreenProps {
+  isActive?: boolean;
+}
+
+export const CollectionsHistoryScreen: React.FC<CollectionsHistoryScreenProps> = ({ isActive = true }) => {
   const [collections, setCollections] = useState<CollectionRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -30,43 +43,57 @@ export const CollectionsHistoryScreen: React.FC = () => {
   const [auditLogs, setAuditLogs] = useState<CollectionAuditLog[]>([]);
   const [loadingAudit, setLoadingAudit] = useState(false);
 
-  // Load Collections from customer_ledger
+  const isActiveRef = useRef(isActive);
+  isActiveRef.current = isActive;
+  const needsRefreshRef = useRef(false);
+
+  // Load Collections from customer_ledger + Shop Settings in parallel
   const loadCollections = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
+      needsRefreshRef.current = false;
 
-      // 1. Fetch all credit_payment entries
-      const { data: paymentsData, error: paymentsErr } = await supabase
-        .from('customer_ledger')
-        .select(`
-          *,
-          customer:customers(id, name, phone, address),
-          recorded_by_profile:profiles!customer_ledger_recorded_by_fkey(full_name, username)
-        `)
-        .eq('entry_type', 'credit_payment')
-        .order('created_at', { ascending: false });
+      const [paymentsRes, reversalsRes, settingsData] = await Promise.all([
+        supabase
+          .from('customer_ledger')
+          .select(`
+            id,
+            customer_id,
+            bill_id,
+            entry_type,
+            amount,
+            payment_mode,
+            entry_date,
+            recorded_by,
+            reference_ledger_id,
+            notes,
+            created_at,
+            customer:customers(id, name, phone, address),
+            recorded_by_profile:profiles!customer_ledger_recorded_by_fkey(full_name, username)
+          `)
+          .eq('entry_type', 'credit_payment')
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('customer_ledger')
+          .select('id, reference_ledger_id, entry_date, notes, created_at')
+          .eq('entry_type', 'debit_reversal')
+          .not('reference_ledger_id', 'is', null),
+        getShopSettings(),
+      ]);
 
-      if (paymentsErr) throw paymentsErr;
-
-      // 2. Fetch all debit_reversal entries to determine which collections have been reversed
-      const { data: reversalsData, error: reversalsErr } = await supabase
-        .from('customer_ledger')
-        .select('*')
-        .eq('entry_type', 'debit_reversal')
-        .not('reference_ledger_id', 'is', null);
-
-      if (reversalsErr) throw reversalsErr;
+      if (paymentsRes.error) throw paymentsRes.error;
+      if (reversalsRes.error) throw reversalsRes.error;
+      if (settingsData) setShopSettings(settingsData);
 
       const reversalMap = new Map<string, any>();
-      (reversalsData || []).forEach((rev) => {
+      (reversalsRes.data || []).forEach((rev: any) => {
         if (rev.reference_ledger_id) {
           reversalMap.set(rev.reference_ledger_id, rev);
         }
       });
 
-      // Merge records
-      const enriched: CollectionRecord[] = (paymentsData || []).map((item) => {
+      const enriched: CollectionRecord[] = (paymentsRes.data || []).map((item: any) => {
         const rev = reversalMap.get(item.id);
         return {
           ...item,
@@ -84,19 +111,30 @@ export const CollectionsHistoryScreen: React.FC = () => {
     }
   }, []);
 
-  // Load Shop Settings
   useEffect(() => {
-    const fetchSettings = async () => {
-      try {
-        const { data } = await supabase.from('shop_settings').select('*').maybeSingle();
-        if (data) setShopSettings(data);
-      } catch (err) {
-        console.warn('Failed to load shop settings:', err);
-      }
-    };
-    fetchSettings();
     loadCollections();
+
+    const unsub = subscribeCacheInvalidation((scopes) => {
+      if (scopes.has('settings')) {
+        getShopSettings().then((s) => s && setShopSettings(s)).catch(() => {});
+      }
+      if (scopes.has('ledger') || scopes.has('customers') || scopes.has('all')) {
+        if (isActiveRef.current) {
+          loadCollections();
+        } else {
+          needsRefreshRef.current = true;
+        }
+      }
+    });
+
+    return unsub;
   }, [loadCollections]);
+
+  useEffect(() => {
+    if (isActive && needsRefreshRef.current) {
+      loadCollections();
+    }
+  }, [isActive, loadCollections]);
 
   // Fetch Audit Logs when opening audit detail modal
   useEffect(() => {
@@ -229,7 +267,7 @@ export const CollectionsHistoryScreen: React.FC = () => {
             </span>
           </div>
           <p className="text-xs text-text-muted mt-0.5">
-            Real-time feed of Khata payment collections, 80mm receipts, and immutable reversal audits
+            Real-time feed of credit payment collections, 80mm receipts, and immutable reversal audits
           </p>
         </div>
 
@@ -413,7 +451,7 @@ export const CollectionsHistoryScreen: React.FC = () => {
             <p className="text-xs text-text-muted max-w-xs mx-auto">
               {isFilterActive
                 ? 'No collections matched your filters. Try clearing filters.'
-                : 'No debt collections recorded yet. Click Collect Payment to record your first Khata receipt.'}
+                : 'No debt collections recorded yet. Click Collect Payment to record your first receipt.'}
             </p>
             {isFilterActive && (
               <button
@@ -492,7 +530,7 @@ export const CollectionsHistoryScreen: React.FC = () => {
                         {/* Payment Tender */}
                         <td className="py-3 px-3">
                           <span className="inline-block text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                            {col.payment_mode}
+                            {formatPaymentModeUpper(col.payment_mode)}
                           </span>
                         </td>
 
@@ -607,7 +645,7 @@ export const CollectionsHistoryScreen: React.FC = () => {
                           {col.customer?.name || 'Customer'}
                         </div>
                         <div className="text-[11px] text-text-muted">
-                          Tender: <span className="uppercase font-medium text-text-primary">{col.payment_mode}</span>
+                          Tender: <span className="uppercase font-medium text-text-primary">{formatPaymentModeUpper(col.payment_mode)}</span>
                         </div>
                       </div>
                       <div className="text-right">
@@ -698,49 +736,55 @@ export const CollectionsHistoryScreen: React.FC = () => {
 
       {/* Collect Payment Modal */}
       {isCollectModalOpen && (
-        <CollectPaymentModal
-          isOpen={true}
-          onClose={() => setIsCollectModalOpen(false)}
-          onSuccess={() => {
-            loadCollections();
-          }}
-          shopSettings={shopSettings}
-        />
+        <Suspense fallback={null}>
+          <CollectPaymentModal
+            isOpen={true}
+            onClose={() => setIsCollectModalOpen(false)}
+            onSuccess={() => {
+              loadCollections();
+            }}
+            shopSettings={shopSettings}
+          />
+        </Suspense>
       )}
 
       {/* Reverse Collection Modal */}
       {selectedForReverse && (
-        <ReverseCollectionModal
-          collection={selectedForReverse}
-          isOpen={true}
-          onClose={() => setSelectedForReverse(null)}
-          onSuccess={() => {
-            loadCollections();
-          }}
-        />
+        <Suspense fallback={null}>
+          <ReverseCollectionModal
+            collection={selectedForReverse}
+            isOpen={true}
+            onClose={() => setSelectedForReverse(null)}
+            onSuccess={() => {
+              loadCollections();
+            }}
+          />
+        </Suspense>
       )}
 
       {/* Printable Receipt Modal */}
       {selectedForReceipt && (
-        <CollectionReceiptModal
-          collection={{
-            id: selectedForReceipt.id,
-            customer_id: selectedForReceipt.customer_id,
-            customer_name: selectedForReceipt.customer?.name || 'Customer',
-            customer_phone: selectedForReceipt.customer?.phone || null,
-            amount: Number(selectedForReceipt.amount),
-            payment_mode: selectedForReceipt.payment_mode,
-            collection_date: selectedForReceipt.entry_date,
-            notes: selectedForReceipt.notes,
-            previous_balance: Number(selectedForReceipt.amount), // Fallback
-            remaining_balance: 0,
-            created_at: selectedForReceipt.created_at,
-            recorded_by_name: selectedForReceipt.recorded_by_profile?.full_name || selectedForReceipt.recorded_by_profile?.username,
-          }}
-          shopSettings={shopSettings}
-          isOpen={true}
-          onClose={() => setSelectedForReceipt(null)}
-        />
+        <Suspense fallback={null}>
+          <CollectionReceiptModal
+            collection={{
+              id: selectedForReceipt.id,
+              customer_id: selectedForReceipt.customer_id,
+              customer_name: selectedForReceipt.customer?.name || 'Customer',
+              customer_phone: selectedForReceipt.customer?.phone || null,
+              amount: Number(selectedForReceipt.amount),
+              payment_mode: selectedForReceipt.payment_mode,
+              collection_date: selectedForReceipt.entry_date,
+              notes: selectedForReceipt.notes,
+              previous_balance: Number(selectedForReceipt.amount), // Fallback
+              remaining_balance: 0,
+              created_at: selectedForReceipt.created_at,
+              recorded_by_name: selectedForReceipt.recorded_by_profile?.full_name || selectedForReceipt.recorded_by_profile?.username,
+            }}
+            shopSettings={shopSettings}
+            isOpen={true}
+            onClose={() => setSelectedForReceipt(null)}
+          />
+        </Suspense>
       )}
 
       {/* Collection Audit Log Modal */}

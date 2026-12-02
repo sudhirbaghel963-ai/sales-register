@@ -19,7 +19,7 @@ export const RecentTransactions: React.FC<RecentTransactionsProps> = ({
       case 'cash':
         return <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-success-subtle text-success-dark uppercase">Cash</span>;
       case 'udhaar':
-        return <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-danger-subtle text-danger-dark uppercase">Udhaar</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-danger-subtle text-danger-dark uppercase">Credit</span>;
       case 'card':
         return <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-indigo-50 text-indigo-700 uppercase">Card</span>;
       case 'bank_transfer':

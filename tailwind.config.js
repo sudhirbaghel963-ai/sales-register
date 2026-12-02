@@ -8,6 +8,36 @@ export default {
   theme: {
     extend: {
       colors: {
+        // Core Sales Register Semantic Palette
+        'primary': '#2563EB',
+        'primary-hover': '#1D4ED8',
+        'primary-subtle': '#EFF6FF',
+        'on-primary': '#FFFFFF',
+
+        'light-background': '#F8FAFC',
+        'light-surface': '#FFFFFF',
+
+        'text-primary': '#0F172A',
+        'text-secondary': '#475569',
+        'text-muted': '#64748B',
+
+        'border': '#E2E8F0',
+        'border-subtle': '#F1F5F9',
+        'border-strong': '#CBD5E1',
+        'subtle': '#F1F5F9',
+
+        'danger': '#DC2626',
+        'danger-subtle': '#FEF2F2',
+        'danger-dark': '#991B1B',
+
+        'success': '#059669',
+        'success-subtle': '#ECFDF5',
+        'success-dark': '#065F46',
+
+        'info': '#0284C7',
+        'info-subtle': '#F0F9FF',
+        'info-dark': '#075985',
+
         // Calm Merchant Design System
         'cm-canvas': '#F1F1F1',
         'cm-surface': '#FFFFFF',
@@ -49,9 +79,13 @@ export default {
         'cm-pill': '9999px',
       },
       boxShadow: {
+        'xs': '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
         'cm-card': '0 1px 2px 0 rgba(0, 0, 0, 0.04), 0 1px 3px 1px rgba(0, 0, 0, 0.01)',
         'cm-sheet': '0 -4px 16px rgba(0, 0, 0, 0.08)',
         'cm-modal': '0 4px 20px rgba(0, 0, 0, 0.08)',
+      },
+      backdropBlur: {
+        'xs': '2px',
       },
       fontFamily: {
         'sans': ['"Inter"', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],

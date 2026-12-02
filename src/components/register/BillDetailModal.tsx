@@ -1,7 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { supabase } from '../../lib/supabase';
 import type { BillWithDetails, BillAuditLog, ShopSettings } from '../../types';
-import { ThermalReceipt } from '../billing/ThermalReceipt';
+import { formatPaymentModeLabel } from '../../utils/paymentModeUtils';
+
+const ThermalReceipt = lazy(() =>
+  import('../billing/ThermalReceipt').then((m) => ({ default: m.ThermalReceipt }))
+);
 
 interface BillDetailModalProps {
   bill: BillWithDetails;
@@ -86,7 +90,7 @@ export const BillDetailModal: React.FC<BillDetailModalProps> = ({
                         : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
                     }`}
                   >
-                    {isCancelled ? 'CANCELLED' : bill.payment_mode === 'udhaar' ? 'UDHAAR' : 'PAID'}
+                    {isCancelled ? 'CANCELLED' : bill.payment_mode === 'udhaar' ? 'CREDIT' : 'PAID'}
                   </span>
                 </div>
                 <p className="text-[11px] text-text-muted">
@@ -175,7 +179,7 @@ export const BillDetailModal: React.FC<BillDetailModalProps> = ({
                 <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider">Payment Information</span>
                 <p className="font-bold text-sm text-text-primary capitalize flex items-center sm:justify-end gap-1.5">
                   <span className="material-symbols-outlined text-[16px] text-primary">payments</span>
-                  <span>{bill.payment_mode.replace('_', ' ')}</span>
+                  <span>{formatPaymentModeLabel(bill.payment_mode)}</span>
                 </p>
                 <p className="text-text-muted">
                   Status:{' '}
@@ -365,40 +369,42 @@ export const BillDetailModal: React.FC<BillDetailModalProps> = ({
         </div>
       </div>
 
-      {/* Thermal Receipt Print Modal */}
+      {/* Thermal Receipt Print Modal (Lazy Loaded) */}
       {showThermalReceipt && (
-        <ThermalReceipt
-          bill={{
-            id: bill.id,
-            bill_number: bill.bill_number,
-            bill_date: bill.bill_date,
-            customer: bill.customer
-              ? {
-                  id: bill.customer.id,
-                  name: bill.customer.name,
-                  phone: bill.customer.phone,
-                  address: bill.customer.address,
-                }
-              : null,
-            total_amount: bill.total_amount,
-            payment_mode: bill.payment_mode,
-            notes: bill.notes,
-            created_at: bill.created_at,
-            items: (bill.bill_items || []).map((i) => ({
-              product_name: i.product_name,
-              unit: i.unit,
-              quantity: Number(i.quantity),
-              unit_price: Number(i.unit_price),
-              total_price: Number(i.total_price),
-            })),
-          }}
-          shopSettings={shopSettings}
-          onClose={() => setShowThermalReceipt(false)}
-          onNewBill={() => {
-            setShowThermalReceipt(false);
-            onClose();
-          }}
-        />
+        <Suspense fallback={null}>
+          <ThermalReceipt
+            bill={{
+              id: bill.id,
+              bill_number: bill.bill_number,
+              bill_date: bill.bill_date,
+              customer: bill.customer
+                ? {
+                    id: bill.customer.id,
+                    name: bill.customer.name,
+                    phone: bill.customer.phone,
+                    address: bill.customer.address,
+                  }
+                : null,
+              total_amount: bill.total_amount,
+              payment_mode: bill.payment_mode,
+              notes: bill.notes,
+              created_at: bill.created_at,
+              items: (bill.bill_items || []).map((i) => ({
+                product_name: i.product_name,
+                unit: i.unit,
+                quantity: Number(i.quantity),
+                unit_price: Number(i.unit_price),
+                total_price: Number(i.total_price),
+              })),
+            }}
+            shopSettings={shopSettings}
+            onClose={() => setShowThermalReceipt(false)}
+            onNewBill={() => {
+              setShowThermalReceipt(false);
+              onClose();
+            }}
+          />
+        </Suspense>
       )}
     </>
   );

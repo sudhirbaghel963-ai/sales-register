@@ -1,17 +1,31 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
 import { supabase } from '../../lib/supabase';
+import { getShopSettings, subscribeCacheInvalidation } from '../../lib/appCache';
 import type { BillWithDetails, ShopSettings } from '../../types';
-import { BillDetailModal } from './BillDetailModal';
-import { EditBillModal } from './EditBillModal';
-import { CancelBillModal } from './CancelBillModal';
-import { ThermalReceipt } from '../billing/ThermalReceipt';
-import { CustomerDetailDrawer } from '../customers/CustomerDetailDrawer';
+import { formatPaymentModeLabel, formatPaymentModeUpper } from '../../utils/paymentModeUtils';
+
+const BillDetailModal = lazy(() =>
+  import('./BillDetailModal').then((m) => ({ default: m.BillDetailModal }))
+);
+const EditBillModal = lazy(() =>
+  import('./EditBillModal').then((m) => ({ default: m.EditBillModal }))
+);
+const CancelBillModal = lazy(() =>
+  import('./CancelBillModal').then((m) => ({ default: m.CancelBillModal }))
+);
+const ThermalReceipt = lazy(() =>
+  import('../billing/ThermalReceipt').then((m) => ({ default: m.ThermalReceipt }))
+);
+const CustomerDetailDrawer = lazy(() =>
+  import('../customers/CustomerDetailDrawer').then((m) => ({ default: m.CustomerDetailDrawer }))
+);
 
 interface SalesRegisterProps {
   onNewBillClick?: () => void;
+  isActive?: boolean;
 }
 
-export const SalesRegister: React.FC<SalesRegisterProps> = ({ onNewBillClick }) => {
+export const SalesRegister: React.FC<SalesRegisterProps> = ({ onNewBillClick, isActive = true }) => {
   // Data State
   const [bills, setBills] = useState<BillWithDetails[]>([]);
   const [loading, setLoading] = useState(true);
@@ -37,28 +51,50 @@ export const SalesRegister: React.FC<SalesRegisterProps> = ({ onNewBillClick }) 
   const [selectedBillForPrint, setSelectedBillForPrint] = useState<BillWithDetails | null>(null);
   const [selectedCustomerIdForDrawer, setSelectedCustomerIdForDrawer] = useState<string | null>(null);
 
-  // Load Bills from Supabase
+  const isActiveRef = useRef(isActive);
+  isActiveRef.current = isActive;
+  const needsRefreshRef = useRef(false);
+
+  // Load Bills from Supabase with selective columns
   const loadBills = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
+      needsRefreshRef.current = false;
 
-      const { data, error: fetchError } = await supabase
-        .from('bills')
-        .select(`
-          *,
-          customer:customers(id, name, phone, address),
-          created_by_profile:profiles!bills_created_by_fkey(full_name, username),
-          cancelled_by_profile:profiles!bills_cancelled_by_fkey(full_name, username),
-          bill_items(*)
-        `)
-        .order('created_at', { ascending: false });
+      const [billsRes, settingsData] = await Promise.all([
+        supabase
+          .from('bills')
+          .select(`
+            id,
+            bill_number,
+            bill_date,
+            customer_id,
+            total_amount,
+            payment_mode,
+            status,
+            created_by,
+            cancelled_by,
+            cancelled_at,
+            cancellation_reason,
+            notes,
+            created_at,
+            updated_at,
+            customer:customers(id, name, phone, address),
+            created_by_profile:profiles!bills_created_by_fkey(full_name, username),
+            cancelled_by_profile:profiles!bills_cancelled_by_fkey(full_name, username),
+            bill_items(id, bill_id, product_id, product_name, unit, quantity, unit_price, total_price, sort_order)
+          `)
+          .order('created_at', { ascending: false }),
+        getShopSettings(),
+      ]);
 
-      if (fetchError) {
-        throw fetchError;
+      if (billsRes.error) {
+        throw billsRes.error;
       }
 
-      setBills((data as BillWithDetails[]) || []);
+      if (settingsData) setShopSettings(settingsData);
+      setBills((billsRes.data as unknown as BillWithDetails[]) || []);
     } catch (err: any) {
       console.error('Error fetching bills:', err);
       setError(err.message || 'Failed to load sales register records.');
@@ -67,19 +103,30 @@ export const SalesRegister: React.FC<SalesRegisterProps> = ({ onNewBillClick }) 
     }
   }, []);
 
-  // Load Shop Settings
   useEffect(() => {
-    const loadSettings = async () => {
-      try {
-        const { data } = await supabase.from('shop_settings').select('*').maybeSingle();
-        if (data) setShopSettings(data);
-      } catch (err) {
-        console.warn('Failed to load shop settings:', err);
-      }
-    };
-    loadSettings();
     loadBills();
+
+    const unsub = subscribeCacheInvalidation((scopes) => {
+      if (scopes.has('settings')) {
+        getShopSettings().then((s) => s && setShopSettings(s)).catch(() => {});
+      }
+      if (scopes.has('bills') || scopes.has('customers') || scopes.has('all')) {
+        if (isActiveRef.current) {
+          loadBills();
+        } else {
+          needsRefreshRef.current = true;
+        }
+      }
+    });
+
+    return unsub;
   }, [loadBills]);
+
+  useEffect(() => {
+    if (isActive && needsRefreshRef.current) {
+      loadBills();
+    }
+  }, [isActive, loadBills]);
 
   // Unique creators list for filter dropdown
   const creators = useMemo(() => {
@@ -252,7 +299,7 @@ export const SalesRegister: React.FC<SalesRegisterProps> = ({ onNewBillClick }) 
           <div className="text-base sm:text-lg font-black text-text-primary font-mono mt-0.5">
             {summaryMetrics.completedCount}
           </div>
-          <p className="text-[10px] text-text-muted">Settled &amp; Udhaar valid</p>
+          <p className="text-[10px] text-text-muted">Settled &amp; Credit valid</p>
         </div>
 
         <div className="bg-white border border-border p-3 rounded-xl shadow-xs">
@@ -346,7 +393,7 @@ export const SalesRegister: React.FC<SalesRegisterProps> = ({ onNewBillClick }) 
               <option value="card">Card</option>
               <option value="cheque">Cheque</option>
               <option value="bank_transfer">Bank Transfer</option>
-              <option value="udhaar">Udhaar</option>
+              <option value="udhaar">Credit (On Account)</option>
             </select>
           </div>
 
@@ -520,7 +567,7 @@ export const SalesRegister: React.FC<SalesRegisterProps> = ({ onNewBillClick }) 
                                 : 'bg-blue-100 text-blue-800'
                             }`}
                           >
-                            {bill.payment_mode.replace('_', ' ')}
+                            {formatPaymentModeLabel(bill.payment_mode)}
                           </span>
                         </td>
 
@@ -650,7 +697,7 @@ export const SalesRegister: React.FC<SalesRegisterProps> = ({ onNewBillClick }) 
                         <div className="text-[11px] text-text-muted">
                           {itemsCount} item{itemsCount > 1 ? 's' : ''} • Tender:{' '}
                           <span className="uppercase font-medium text-text-primary">
-                            {bill.payment_mode}
+                            {formatPaymentModeUpper(bill.payment_mode)}
                           </span>
                         </div>
                       </div>
@@ -744,87 +791,97 @@ export const SalesRegister: React.FC<SalesRegisterProps> = ({ onNewBillClick }) 
 
       {/* View Details Modal */}
       {selectedBillForDetail && (
-        <BillDetailModal
-          bill={selectedBillForDetail}
-          isOpen={true}
-          onClose={() => setSelectedBillForDetail(null)}
-          onEditClick={(b) => setSelectedBillForEdit(b)}
-          onCancelClick={(b) => setSelectedBillForCancel(b)}
-          onCustomerClick={(cId) => setSelectedCustomerIdForDrawer(cId)}
-          shopSettings={shopSettings}
-        />
+        <Suspense fallback={null}>
+          <BillDetailModal
+            bill={selectedBillForDetail}
+            isOpen={true}
+            onClose={() => setSelectedBillForDetail(null)}
+            onEditClick={(b) => setSelectedBillForEdit(b)}
+            onCancelClick={(b) => setSelectedBillForCancel(b)}
+            onCustomerClick={(cId) => setSelectedCustomerIdForDrawer(cId)}
+            shopSettings={shopSettings}
+          />
+        </Suspense>
       )}
 
       {/* Edit Bill Modal */}
       {selectedBillForEdit && (
-        <EditBillModal
-          bill={selectedBillForEdit}
-          isOpen={true}
-          onClose={() => setSelectedBillForEdit(null)}
-          onSuccess={() => {
-            loadBills();
-            setSelectedBillForDetail(null);
-          }}
-        />
+        <Suspense fallback={null}>
+          <EditBillModal
+            bill={selectedBillForEdit}
+            isOpen={true}
+            onClose={() => setSelectedBillForEdit(null)}
+            onSuccess={() => {
+              loadBills();
+              setSelectedBillForDetail(null);
+            }}
+          />
+        </Suspense>
       )}
 
       {/* Cancel Bill Modal */}
       {selectedBillForCancel && (
-        <CancelBillModal
-          bill={selectedBillForCancel}
-          isOpen={true}
-          onClose={() => setSelectedBillForCancel(null)}
-          onSuccess={() => {
-            loadBills();
-            setSelectedBillForDetail(null);
-          }}
-        />
+        <Suspense fallback={null}>
+          <CancelBillModal
+            bill={selectedBillForCancel}
+            isOpen={true}
+            onClose={() => setSelectedBillForCancel(null)}
+            onSuccess={() => {
+              loadBills();
+              setSelectedBillForDetail(null);
+            }}
+          />
+        </Suspense>
       )}
 
       {/* Thermal Receipt Modal */}
       {selectedBillForPrint && (
-        <ThermalReceipt
-          bill={{
-            id: selectedBillForPrint.id,
-            bill_number: selectedBillForPrint.bill_number,
-            bill_date: selectedBillForPrint.bill_date,
-            customer: selectedBillForPrint.customer
-              ? {
-                  id: selectedBillForPrint.customer.id,
-                  name: selectedBillForPrint.customer.name,
-                  phone: selectedBillForPrint.customer.phone,
-                  address: selectedBillForPrint.customer.address,
-                }
-              : null,
-            total_amount: Number(selectedBillForPrint.total_amount),
-            payment_mode: selectedBillForPrint.payment_mode,
-            notes: selectedBillForPrint.notes,
-            created_at: selectedBillForPrint.created_at,
-            items: (selectedBillForPrint.bill_items || []).map((i) => ({
-              product_name: i.product_name,
-              unit: i.unit,
-              quantity: Number(i.quantity),
-              unit_price: Number(i.unit_price),
-              total_price: Number(i.total_price),
-            })),
-          }}
-          shopSettings={shopSettings}
-          onClose={() => setSelectedBillForPrint(null)}
-          onNewBill={() => {
-            setSelectedBillForPrint(null);
-            if (onNewBillClick) onNewBillClick();
-          }}
-        />
+        <Suspense fallback={null}>
+          <ThermalReceipt
+            bill={{
+              id: selectedBillForPrint.id,
+              bill_number: selectedBillForPrint.bill_number,
+              bill_date: selectedBillForPrint.bill_date,
+              customer: selectedBillForPrint.customer
+                ? {
+                    id: selectedBillForPrint.customer.id,
+                    name: selectedBillForPrint.customer.name,
+                    phone: selectedBillForPrint.customer.phone,
+                    address: selectedBillForPrint.customer.address,
+                  }
+                : null,
+              total_amount: Number(selectedBillForPrint.total_amount),
+              payment_mode: selectedBillForPrint.payment_mode,
+              notes: selectedBillForPrint.notes,
+              created_at: selectedBillForPrint.created_at,
+              items: (selectedBillForPrint.bill_items || []).map((i) => ({
+                product_name: i.product_name,
+                unit: i.unit,
+                quantity: Number(i.quantity),
+                unit_price: Number(i.unit_price),
+                total_price: Number(i.total_price),
+              })),
+            }}
+            shopSettings={shopSettings}
+            onClose={() => setSelectedBillForPrint(null)}
+            onNewBill={() => {
+              setSelectedBillForPrint(null);
+              if (onNewBillClick) onNewBillClick();
+            }}
+          />
+        </Suspense>
       )}
 
       {/* Customer Detail Drawer */}
       {selectedCustomerIdForDrawer && (
-        <CustomerDetailDrawer
-          customerId={selectedCustomerIdForDrawer}
-          isOpen={true}
-          onClose={() => setSelectedCustomerIdForDrawer(null)}
-          onCustomerUpdated={() => loadBills()}
-        />
+        <Suspense fallback={null}>
+          <CustomerDetailDrawer
+            customerId={selectedCustomerIdForDrawer}
+            isOpen={true}
+            onClose={() => setSelectedCustomerIdForDrawer(null)}
+            onCustomerUpdated={() => loadBills()}
+          />
+        </Suspense>
       )}
     </div>
   );

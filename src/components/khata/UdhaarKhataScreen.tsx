@@ -1,10 +1,20 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
 import { supabase } from '../../lib/supabase';
+import { subscribeCacheInvalidation } from '../../lib/appCache';
 import type { CustomerWithStats } from '../../types';
-import { CustomerDetailDrawer } from '../customers/CustomerDetailDrawer';
-import { CollectPaymentModal } from '../collections/CollectPaymentModal';
 
-export const UdhaarKhataScreen: React.FC = () => {
+const CustomerDetailDrawer = lazy(() =>
+  import('../customers/CustomerDetailDrawer').then((m) => ({ default: m.CustomerDetailDrawer }))
+);
+const CollectPaymentModal = lazy(() =>
+  import('../collections/CollectPaymentModal').then((m) => ({ default: m.CollectPaymentModal }))
+);
+
+interface UdhaarKhataScreenProps {
+  isActive?: boolean;
+}
+
+export const UdhaarKhataScreen: React.FC<UdhaarKhataScreenProps> = ({ isActive = true }) => {
   const [khataCustomers, setKhataCustomers] = useState<CustomerWithStats[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -22,47 +32,53 @@ export const UdhaarKhataScreen: React.FC = () => {
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
   const [collectingCustomer, setCollectingCustomer] = useState<CustomerWithStats | null>(null);
 
-  // Load ONLY customers with genuine Udhaar history
+  const isActiveRef = useRef(isActive);
+  isActiveRef.current = isActive;
+  const needsRefreshRef = useRef(false);
+
+  // Load ONLY customers with genuine Udhaar history (all 4 queries in parallel)
   const loadKhataData = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
+      needsRefreshRef.current = false;
 
-      // 1. Fetch customers
-      const { data: custData, error: custErr } = await supabase
-        .from('customers')
-        .select('*')
-        .order('name', { ascending: true });
+      const [custRes, balRes, billsRes, ledgerRes] = await Promise.all([
+        supabase
+          .from('customers')
+          .select('id, name, phone, address, is_active, created_at, updated_at')
+          .order('name', { ascending: true }),
+        supabase
+          .from('customer_balances')
+          .select('customer_id, outstanding_balance'),
+        supabase
+          .from('bills')
+          .select('customer_id, total_amount, bill_date')
+          .eq('status', 'completed')
+          .eq('payment_mode', 'udhaar')
+          .not('customer_id', 'is', null),
+        supabase
+          .from('customer_ledger')
+          .select('customer_id, amount, entry_type, created_at, entry_date'),
+      ]);
 
-      if (custErr) throw custErr;
-
-      // 2. Fetch balances from customer_balances view
-      const { data: balanceData, error: balErr } = await supabase
-        .from('customer_balances')
-        .select('*');
-
-      if (balErr) throw balErr;
+      if (custRes.error) throw custRes.error;
+      if (balRes.error) throw balRes.error;
+      if (billsRes.error) throw billsRes.error;
+      if (ledgerRes.error) throw ledgerRes.error;
 
       const balanceMap = new Map<string, number>();
-      (balanceData || []).forEach((b) => {
+      (balRes.data || []).forEach((b: any) => {
         balanceMap.set(b.customer_id, Number(b.outstanding_balance) || 0);
       });
-
-      // 3. Fetch completed Udhaar bills
-      const { data: billsData, error: billsErr } = await supabase
-        .from('bills')
-        .select('customer_id, total_amount, payment_mode, status, bill_date')
-        .not('customer_id', 'is', null);
-
-      if (billsErr) throw billsErr;
 
       const udhaarBillsMap = new Map<
         string,
         { totalUdhaar: number; count: number; lastUdhaarDate: string | null }
       >();
 
-      (billsData || []).forEach((b) => {
-        if (b.status === 'completed' && b.customer_id && b.payment_mode === 'udhaar') {
+      (billsRes.data || []).forEach((b: any) => {
+        if (b.customer_id) {
           const cur = udhaarBillsMap.get(b.customer_id) || {
             totalUdhaar: 0,
             count: 0,
@@ -78,18 +94,11 @@ export const UdhaarKhataScreen: React.FC = () => {
         }
       });
 
-      // 4. Fetch customer ledger entries to identify credit transactions & collections
-      const { data: ledgerData, error: ledgerErr } = await supabase
-        .from('customer_ledger')
-        .select('customer_id, amount, entry_type, created_at, entry_date');
-
-      if (ledgerErr) throw ledgerErr;
-
       const ledgerCollectionsMap = new Map<string, number>();
       const ledgerEntryCountMap = new Map<string, number>();
       const lastLedgerDateMap = new Map<string, string>();
 
-      (ledgerData || []).forEach((l) => {
+      (ledgerRes.data || []).forEach((l: any) => {
         const prevCount = ledgerEntryCountMap.get(l.customer_id) || 0;
         ledgerEntryCountMap.set(l.customer_id, prevCount + 1);
 
@@ -108,10 +117,9 @@ export const UdhaarKhataScreen: React.FC = () => {
       });
 
       // Filter: ONLY customers with actual Udhaar history!
-      // Customers who have only paid Cash/UPI and have 0 Udhaar bills and 0 ledger entries are excluded.
       const khataList: CustomerWithStats[] = [];
 
-      (custData || []).forEach((c) => {
+      (custRes.data || []).forEach((c: any) => {
         const u = udhaarBillsMap.get(c.id);
         const bal = balanceMap.get(c.id) || 0;
         const collections = ledgerCollectionsMap.get(c.id) || 0;
@@ -140,8 +148,8 @@ export const UdhaarKhataScreen: React.FC = () => {
 
       setKhataCustomers(khataList);
     } catch (err: any) {
-      console.error('Failed to load Udhaar Khata:', err);
-      setError(err.message || 'Failed to load Udhaar Khata data.');
+      console.error('Failed to load Credit Ledger:', err);
+      setError(err.message || 'Failed to load Credit Ledger data.');
     } finally {
       setLoading(false);
     }
@@ -149,7 +157,25 @@ export const UdhaarKhataScreen: React.FC = () => {
 
   useEffect(() => {
     loadKhataData();
+
+    const unsub = subscribeCacheInvalidation((scopes) => {
+      if (scopes.has('bills') || scopes.has('ledger') || scopes.has('customers') || scopes.has('all')) {
+        if (isActiveRef.current) {
+          loadKhataData();
+        } else {
+          needsRefreshRef.current = true;
+        }
+      }
+    });
+
+    return unsub;
   }, [loadKhataData]);
+
+  useEffect(() => {
+    if (isActive && needsRefreshRef.current) {
+      loadKhataData();
+    }
+  }, [isActive, loadKhataData]);
 
   // Filtered & Sorted Khata accounts
   const filteredAndSortedCustomers = useMemo(() => {
@@ -230,7 +256,7 @@ export const UdhaarKhataScreen: React.FC = () => {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-lg sm:text-headline-lg font-bold text-cm-text tracking-tight">
-              Udhaar Khata
+              Credit Ledger
             </h1>
             <span className="text-[10px] px-2 py-0.5 rounded-cm-pill font-bold bg-cm-badge-pending-bg text-cm-badge-pending-text border border-amber-300">
               Credit Management
@@ -240,7 +266,7 @@ export const UdhaarKhataScreen: React.FC = () => {
             )}
           </div>
           <p className="text-xs text-cm-text-muted">
-            Dedicated customer credit ledger, recovery reconciliation &amp; debtor Khata tracking
+            Dedicated customer credit ledger, recovery reconciliation &amp; debtor account tracking
           </p>
         </div>
       </div>
@@ -259,7 +285,7 @@ export const UdhaarKhataScreen: React.FC = () => {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="bg-cm-surface border border-cm-border p-3.5 rounded-cm-card shadow-sm">
           <span className="text-[10px] font-bold text-amber-800 uppercase tracking-wider block">
-            Total Udhaar Due
+            Outstanding Balance
           </span>
           <span className="font-mono text-xl font-extrabold text-amber-900 block mt-1">
             {formatINR(kpis.totalMarketDebt)}
@@ -312,7 +338,7 @@ export const UdhaarKhataScreen: React.FC = () => {
                   : 'text-cm-text-muted hover:text-cm-text'
               }`}
             >
-              All Khata ({khataCustomers.length})
+              All Accounts ({khataCustomers.length})
             </button>
             <button
               type="button"
@@ -378,22 +404,22 @@ export const UdhaarKhataScreen: React.FC = () => {
         {loading && khataCustomers.length === 0 ? (
           <div className="p-12 text-center text-cm-text-muted flex flex-col items-center gap-2">
             <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-            <span className="text-xs">Loading Udhaar Khata ledger...</span>
+            <span className="text-xs">Loading Credit Ledger...</span>
           </div>
         ) : filteredAndSortedCustomers.length === 0 ? (
           <div className="p-10 text-center text-cm-text-muted space-y-2">
             <span className="material-symbols-outlined text-4xl text-zinc-300">menu_book</span>
             <p className="text-xs font-semibold text-text-primary">
               {searchQuery
-                ? 'No Khata customers matching your search.'
+                ? 'No credit accounts matching your search.'
                 : statusFilter === 'outstanding'
                 ? 'No active outstanding debtor accounts.'
                 : statusFilter === 'settled'
                 ? 'No settled credit accounts yet.'
-                : 'No customers with Udhaar history found.'}
+                : 'No customers with credit history found.'}
             </p>
             <p className="text-[11px] text-text-muted max-w-sm mx-auto">
-              Customers who make purchases via Udhaar (Credit) mode or receive credit entries will automatically appear here.
+              Customers who make purchases via Credit (On Account) mode or receive credit entries will automatically appear here.
             </p>
           </div>
         ) : (
@@ -404,10 +430,10 @@ export const UdhaarKhataScreen: React.FC = () => {
                   <tr className="bg-light-background border-b border-cm-border text-[11px] font-bold text-cm-text-muted uppercase tracking-wider">
                     <th className="py-2.5 px-3">Customer Name</th>
                     <th className="py-2.5 px-3">Phone</th>
-                    <th className="py-2.5 px-3 text-right">Total Credit (Udhaar)</th>
-                    <th className="py-2.5 px-3 text-right">Total Collections</th>
-                    <th className="py-2.5 px-3 text-right">Outstanding Due</th>
-                    <th className="py-2.5 px-3">Last Udhaar Date</th>
+                    <th className="py-2.5 px-3 text-right">Total Credit</th>
+                    <th className="py-2.5 px-3 text-right">Total Collected</th>
+                    <th className="py-2.5 px-3 text-right">Outstanding Balance</th>
+                    <th className="py-2.5 px-3">Last Credit Date</th>
                     <th className="py-2.5 px-3 text-center">Status</th>
                     <th className="py-2.5 px-3 text-center">Action</th>
                   </tr>
@@ -530,28 +556,32 @@ export const UdhaarKhataScreen: React.FC = () => {
 
       {/* Customer Detail Drawer with live Khata ledger */}
       {selectedCustomerId && (
-        <CustomerDetailDrawer
-          customerId={selectedCustomerId}
-          isOpen={Boolean(selectedCustomerId)}
-          onClose={() => {
-            setSelectedCustomerId(null);
-            loadKhataData();
-          }}
-          onCustomerUpdated={loadKhataData}
-        />
+        <Suspense fallback={null}>
+          <CustomerDetailDrawer
+            customerId={selectedCustomerId}
+            isOpen={Boolean(selectedCustomerId)}
+            onClose={() => {
+              setSelectedCustomerId(null);
+              loadKhataData();
+            }}
+            onCustomerUpdated={loadKhataData}
+          />
+        </Suspense>
       )}
 
       {/* Collect Payment Modal */}
       {collectingCustomer && (
-        <CollectPaymentModal
-          isOpen={Boolean(collectingCustomer)}
-          preselectedCustomerId={collectingCustomer.id}
-          onClose={() => setCollectingCustomer(null)}
-          onSuccess={() => {
-            setCollectingCustomer(null);
-            loadKhataData();
-          }}
-        />
+        <Suspense fallback={null}>
+          <CollectPaymentModal
+            isOpen={Boolean(collectingCustomer)}
+            preselectedCustomerId={collectingCustomer.id}
+            onClose={() => setCollectingCustomer(null)}
+            onSuccess={() => {
+              setCollectingCustomer(null);
+              loadKhataData();
+            }}
+          />
+        </Suspense>
       )}
     </div>
   );
