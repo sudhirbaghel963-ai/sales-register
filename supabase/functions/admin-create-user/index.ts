@@ -60,10 +60,21 @@ serve(async (req: Request) => {
 
     // 3. Parse and validate input payload
     const body = await req.json();
-    const { username, full_name, password } = body;
+    const { username, full_name, password, role } = body;
 
     const cleanUsername = (username || "").toLowerCase().trim();
     const cleanFullName = (full_name || "").trim();
+    const allowedRoles = ["admin", "partner", "sales_operator"] as const;
+    const requestedRole = typeof role === "string" && role.trim() ? role.trim().toLowerCase() : "partner";
+
+    if (!(allowedRoles as readonly string[]).includes(requestedRole)) {
+      return new Response(
+        JSON.stringify({ error: "Validation error: Role must be 'admin', 'partner', or 'sales_operator'." }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const assignedRole = requestedRole as (typeof allowedRoles)[number];
 
     if (!cleanUsername || !/^[a-z0-9_]{3,30}$/.test(cleanUsername)) {
       return new Response(
@@ -101,7 +112,7 @@ serve(async (req: Request) => {
       user_metadata: {
         username: cleanUsername,
         full_name: cleanFullName,
-        role: "partner", // Enforced partner role for all provisioned staff
+        role: assignedRole,
       },
     });
 
@@ -112,6 +123,21 @@ serve(async (req: Request) => {
       );
     }
 
+    // Ensure profiles row accurately reflects the admin-assigned role (including 'admin' or 'sales_operator')
+    if (newUser?.user?.id) {
+      const { error: roleSyncErr } = await adminClient
+        .from("profiles")
+        .update({ role: assignedRole })
+        .eq("id", newUser.user.id);
+
+      if (roleSyncErr) {
+        return new Response(
+          JSON.stringify({ error: roleSyncErr.message || "User created, but role assignment failed." }),
+          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+    }
+
     return new Response(
       JSON.stringify({
         success: true,
@@ -120,7 +146,7 @@ serve(async (req: Request) => {
           email: newUser.user.email,
           username: cleanUsername,
           full_name: cleanFullName,
-          role: "partner",
+          role: assignedRole,
         },
       }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }

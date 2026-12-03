@@ -3,12 +3,13 @@ import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { userIdToEmail } from '../lib/authUtils';
 import { clearAllAppCaches } from '../lib/appCache';
+import type { UserRole } from '../types';
 
 export interface UserProfile {
   id: string;
   username: string;
   full_name: string;
-  role: 'admin' | 'partner';
+  role: UserRole;
   is_active: boolean;
 }
 
@@ -18,6 +19,9 @@ interface AuthContextType {
   session: Session | null;
   loading: boolean;
   isAdmin: boolean;
+  isPartner: boolean;
+  isSalesOperator: boolean;
+  hasFullAccess: boolean;
   signIn: (userId: string, password: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
 }
@@ -43,6 +47,16 @@ const LOCAL_MOCK_ACCOUNTS: Record<string, { pass: string; profile: UserProfile }
       username: 'partner_rahul',
       full_name: 'Rahul (Partner)',
       role: 'partner',
+      is_active: true,
+    },
+  },
+  operator_ravi: {
+    pass: 'operator123',
+    profile: {
+      id: '00000000-0000-0000-0000-000000000004',
+      username: 'operator_ravi',
+      full_name: 'Ravi (Sales Operator)',
+      role: 'sales_operator',
       is_active: true,
     },
   },
@@ -245,12 +259,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setSession(null);
   };
 
+  const isActive = profile?.is_active === true;
+  const isAdmin = isActive && profile?.role === 'admin';
+  const isPartner = isActive && profile?.role === 'partner';
+  const isSalesOperator = isActive && profile?.role === 'sales_operator';
+  const hasFullAccess = isAdmin || isPartner;
+
   const value: AuthContextType = {
     user,
     profile,
     session,
     loading,
-    isAdmin: profile?.role === 'admin' && profile?.is_active === true,
+    isAdmin,
+    isPartner,
+    isSalesOperator,
+    hasFullAccess,
     signIn,
     signOut,
   };

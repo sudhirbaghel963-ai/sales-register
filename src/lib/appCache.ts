@@ -217,6 +217,41 @@ export async function getCustomersWithBalances(forceRefresh = false): Promise<Cu
 }
 
 /**
+ * Minimal POS Customer Lookup via scoped RPC (id, name, phone only — no balances/addresses).
+ * Used for Sales Operator POS billing and bill editing without granting table SELECT on customers.
+ */
+export async function getPosCustomersLookup(query = '', limit = 50): Promise<Customer[]> {
+  const { data, error } = await supabase.rpc('rpc_pos_lookup_customers', {
+    p_query: query.trim(),
+    p_limit: limit,
+  });
+
+  if (error) throw error;
+  return ((data as Array<{ id: string; name: string; phone?: string | null }>) || []).map((c) => ({
+    id: c.id,
+    name: c.name,
+    phone: c.phone ?? null,
+  }));
+}
+
+/**
+ * Minimal POS Product Lookup via scoped RPC (id, name, default_unit only).
+ */
+export async function getPosProductsLookup(query = '', limit = 100): Promise<Product[]> {
+  const { data, error } = await supabase.rpc('rpc_pos_lookup_products', {
+    p_query: query.trim(),
+    p_limit: limit,
+  });
+
+  if (error) throw error;
+  return ((data as Array<{ id: string; name: string; default_unit: string }>) || []).map((p) => ({
+    id: p.id,
+    name: p.name,
+    default_unit: p.default_unit || 'Piece',
+  }));
+}
+
+/**
  * Shared Analytics & Reports snapshot loader.
  * Runs 4 independent queries in parallel and eliminates duplicate bill_items fetch.
  */

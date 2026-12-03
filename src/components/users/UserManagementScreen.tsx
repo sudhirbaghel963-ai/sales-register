@@ -21,6 +21,7 @@ export const UserManagementScreen: React.FC = () => {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [toggleConfirmTarget, setToggleConfirmTarget] = useState<UserProfile | null>(null);
   const [isToggling, setIsToggling] = useState(false);
+  const [updatingRoleUserId, setUpdatingRoleUserId] = useState<string | null>(null);
 
   const loadUsers = useCallback(async () => {
     try {
@@ -79,6 +80,42 @@ export const UserManagementScreen: React.FC = () => {
       </div>
     );
   }
+
+  const handleRoleChange = async (targetUser: UserProfile, nextRole: 'admin' | 'partner' | 'sales_operator') => {
+    if (targetUser.role === nextRole) return;
+    if (targetUser.id === currentUserProfile?.id && nextRole !== 'admin') {
+      setError('You cannot demote your own currently signed-in Administrator account.');
+      return;
+    }
+
+    try {
+      setUpdatingRoleUserId(targetUser.id);
+      setError(null);
+
+      const { error: rpcErr } = await supabase.rpc('rpc_admin_update_user_role', {
+        p_target_user_id: targetUser.id,
+        p_new_role: nextRole,
+      });
+
+      if (rpcErr) throw rpcErr;
+
+      const roleLabel =
+        nextRole === 'admin'
+          ? 'Administrator'
+          : nextRole === 'sales_operator'
+          ? 'Sales Operator'
+          : 'Partner / Staff';
+
+      setSuccessMessage(`Updated "${targetUser.username}" role to ${roleLabel}.`);
+      setTimeout(() => setSuccessMessage(null), 4000);
+      await loadUsers();
+    } catch (err: any) {
+      console.error('Failed to change user role:', err);
+      setError(err.message || 'Failed to update user role.');
+    } finally {
+      setUpdatingRoleUserId(null);
+    }
+  };
 
   // Execute Toggle User Status via rpc_admin_toggle_user_status
   const handleToggleStatus = async () => {
@@ -291,15 +328,38 @@ export const UserManagementScreen: React.FC = () => {
                           {u.username}
                         </td>
                         <td className="py-3 px-4">
-                          <span
-                            className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-                              u.role === 'admin'
-                                ? 'bg-purple-100 text-purple-900 border border-purple-200'
-                                : 'bg-blue-50 text-blue-800 border border-blue-200'
-                            }`}
-                          >
-                            {u.role === 'admin' ? 'Administrator' : 'Partner / Staff'}
-                          </span>
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                                u.role === 'admin'
+                                  ? 'bg-purple-100 text-purple-900 border border-purple-200'
+                                  : u.role === 'sales_operator'
+                                  ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                                  : 'bg-blue-50 text-blue-800 border border-blue-200'
+                              }`}
+                            >
+                              {u.role === 'admin'
+                                ? 'Administrator'
+                                : u.role === 'sales_operator'
+                                ? 'Sales Operator'
+                                : 'Partner / Staff'}
+                            </span>
+                            {!isSelf && (
+                              <select
+                                aria-label={`Change role for ${u.username}`}
+                                value={u.role}
+                                disabled={updatingRoleUserId === u.id}
+                                onChange={(e) =>
+                                  handleRoleChange(u, e.target.value as 'admin' | 'partner' | 'sales_operator')
+                                }
+                                className="px-2 py-1 text-[11px] border border-border rounded-md bg-light-background text-text-primary focus:bg-white focus:ring-1 focus:ring-primary disabled:opacity-50"
+                              >
+                                <option value="partner">Partner / Staff</option>
+                                <option value="sales_operator">Sales Operator</option>
+                                <option value="admin">Administrator</option>
+                              </select>
+                            )}
+                          </div>
                         </td>
                         <td className="py-3 px-4">
                           <span
@@ -371,10 +431,34 @@ export const UserManagementScreen: React.FC = () => {
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between pt-1">
-                      <span className="text-[11px] font-medium text-text-muted">
-                        Role: <strong className="text-text-primary capitalize">{u.role}</strong>
-                      </span>
+                    <div className="flex items-center justify-between pt-1 gap-2 flex-wrap">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-medium text-text-muted">
+                          Role:{' '}
+                          <strong className="text-text-primary">
+                            {u.role === 'admin'
+                              ? 'Administrator'
+                              : u.role === 'sales_operator'
+                              ? 'Sales Operator'
+                              : 'Partner / Staff'}
+                          </strong>
+                        </span>
+                        {!isSelf && (
+                          <select
+                            aria-label={`Change role for ${u.username}`}
+                            value={u.role}
+                            disabled={updatingRoleUserId === u.id}
+                            onChange={(e) =>
+                              handleRoleChange(u, e.target.value as 'admin' | 'partner' | 'sales_operator')
+                            }
+                            className="px-2 py-0.5 text-[11px] border border-border rounded-md bg-light-background text-text-primary disabled:opacity-50"
+                          >
+                            <option value="partner">Partner / Staff</option>
+                            <option value="sales_operator">Sales Operator</option>
+                            <option value="admin">Administrator</option>
+                          </select>
+                        )}
+                      </div>
 
                       <button
                         onClick={() => setToggleConfirmTarget(u)}

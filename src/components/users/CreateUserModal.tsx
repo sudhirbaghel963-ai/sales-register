@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { supabase } from '../../lib/supabase';
+import type { UserRole } from '../../types';
 
 interface CreateUserModalProps {
   isOpen: boolean;
@@ -16,7 +17,7 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [role, setRole] = useState<'partner' | 'admin'>('partner');
+  const [role, setRole] = useState<UserRole>('partner');
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -71,6 +72,7 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
           username: cleanUsername,
           full_name: cleanFullName,
           password: password,
+          role: role,
         },
       });
 
@@ -157,10 +159,11 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
             </label>
             <select
               value={role}
-              onChange={(e) => setRole(e.target.value as any)}
+              onChange={(e) => setRole(e.target.value as UserRole)}
               className="w-full px-3 py-2 text-xs border border-border rounded-lg bg-light-background focus:bg-white focus:ring-1 focus:ring-primary focus:border-primary font-medium transition"
             >
               <option value="partner">Partner / Staff (Operational Business Access)</option>
+              <option value="sales_operator">Sales Operator (New Sale &amp; Own Today&apos;s Sales Only)</option>
               <option value="admin">Administrator (Full Access &amp; User Management)</option>
             </select>
           </div>

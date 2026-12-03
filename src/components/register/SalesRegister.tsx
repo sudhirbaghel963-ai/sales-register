@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase';
 import { getShopSettings, subscribeCacheInvalidation } from '../../lib/appCache';
 import type { BillWithDetails, ShopSettings } from '../../types';
 import { formatPaymentModeLabel, formatPaymentModeUpper } from '../../utils/paymentModeUtils';
+import { ExportExcelControl } from '../common/ExportExcelControl';
 
 const BillDetailModal = lazy(() =>
   import('./BillDetailModal').then((m) => ({ default: m.BillDetailModal }))
@@ -260,7 +261,38 @@ export const SalesRegister: React.FC<SalesRegisterProps> = ({ onNewBillClick, is
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <ExportExcelControl
+            title="Bills & Transactions"
+            description="Export filtered bills register with itemized details"
+            defaultPreset="all_time"
+            initialStartDate={startDate}
+            initialEndDate={endDate}
+            compactMobile
+            activeFilterSummary={
+              [
+                searchQuery.trim() && `Search: "${searchQuery.trim()}"`,
+                paymentModeFilter !== 'all' && `Mode: ${formatPaymentModeLabel(paymentModeFilter)}`,
+                statusFilter !== 'all' && `Status: ${statusFilter}`,
+                creatorFilter !== 'all' && 'Created By filter active',
+              ]
+                .filter(Boolean)
+                .join(' • ') || undefined
+            }
+            onExport={async ({ preset, customStart, customEnd }) => {
+              const svc = await import('../../utils/excelExportService');
+              return svc.runBillsTransactionsPageExport({
+                preset,
+                customStart,
+                customEnd,
+                searchQuery,
+                paymentModeFilter,
+                statusFilter,
+                creatorFilter,
+              });
+            }}
+          />
+
           <button
             onClick={loadBills}
             disabled={loading}

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspens
 import { supabase } from '../../lib/supabase';
 import { subscribeCacheInvalidation } from '../../lib/appCache';
 import type { CustomerWithStats } from '../../types';
+import { ExportExcelControl } from '../common/ExportExcelControl';
 
 const CustomerModal = lazy(() =>
   import('./CustomerModal').then((m) => ({ default: m.CustomerModal }))
@@ -246,14 +247,41 @@ export const CustomersDirectoryScreen: React.FC<CustomersDirectoryScreenProps> =
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setIsAddModalOpen(true)}
-          className="h-8 px-3.5 bg-cm-primary hover:bg-cm-primary-hover active:scale-[0.98] text-white text-xs font-semibold rounded-cm-input transition flex items-center gap-1.5 shadow-sm shrink-0"
-        >
-          <span className="material-symbols-outlined text-[16px]">person_add</span>
-          <span>Add Customer</span>
-        </button>
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          <ExportExcelControl
+            title="Customers"
+            description="Export customers directory with period purchases, payments & balances"
+            defaultPreset="all_time"
+            compactMobile
+            activeFilterSummary={
+              [
+                searchQuery.trim() && `Search: "${searchQuery.trim()}"`,
+                sortBy !== 'name' && `Sort: ${sortBy.replace('_', ' ')}`,
+              ]
+                .filter(Boolean)
+                .join(' • ') || undefined
+            }
+            onExport={async ({ preset, customStart, customEnd }) => {
+              const svc = await import('../../utils/excelExportService');
+              return svc.runCustomersPageExport({
+                preset,
+                customStart,
+                customEnd,
+                searchQuery,
+                sortBy,
+              });
+            }}
+          />
+
+          <button
+            type="button"
+            onClick={() => setIsAddModalOpen(true)}
+            className="h-8 px-3.5 bg-cm-primary hover:bg-cm-primary-hover active:scale-[0.98] text-white text-xs font-semibold rounded-cm-input transition flex items-center gap-1.5 shadow-sm shrink-0"
+          >
+            <span className="material-symbols-outlined text-[16px]">person_add</span>
+            <span>Add Customer</span>
+          </button>
+        </div>
       </div>
 
       {error && (

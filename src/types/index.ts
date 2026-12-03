@@ -1,6 +1,6 @@
 export type PaymentMode = 'cash' | 'upi' | 'card' | 'cheque' | 'bank_transfer' | 'udhaar';
 export type BillStatus = 'completed' | 'cancelled';
-export type UserRole = 'admin' | 'partner';
+export type UserRole = 'admin' | 'partner' | 'sales_operator';
 
 export const SUPPORTED_UNITS = [
   'Piece',

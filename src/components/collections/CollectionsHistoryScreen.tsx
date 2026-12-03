@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase';
 import { getShopSettings, subscribeCacheInvalidation } from '../../lib/appCache';
 import type { CollectionRecord, CollectionAuditLog, ShopSettings } from '../../types';
 import { formatPaymentModeUpper } from '../../utils/paymentModeUtils';
+import { ExportExcelControl } from '../common/ExportExcelControl';
 
 const CollectPaymentModal = lazy(() =>
   import('./CollectPaymentModal').then((m) => ({ default: m.CollectPaymentModal }))
@@ -271,7 +272,36 @@ export const CollectionsHistoryScreen: React.FC<CollectionsHistoryScreenProps> =
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <ExportExcelControl
+            title="Debt Collections"
+            description="Export debt collection vouchers, modes, notes & status"
+            defaultPreset="all_time"
+            initialStartDate={startDate}
+            initialEndDate={endDate}
+            compactMobile
+            activeFilterSummary={
+              [
+                searchQuery.trim() && `Search: "${searchQuery.trim()}"`,
+                paymentModeFilter !== 'all' && `Mode: ${formatPaymentModeUpper(paymentModeFilter)}`,
+                statusFilter !== 'all' && `Status: ${statusFilter}`,
+              ]
+                .filter(Boolean)
+                .join(' • ') || undefined
+            }
+            onExport={async ({ preset, customStart, customEnd }) => {
+              const svc = await import('../../utils/excelExportService');
+              return svc.runDebtCollectionsPageExport({
+                preset,
+                customStart,
+                customEnd,
+                searchQuery,
+                paymentModeFilter,
+                statusFilter,
+              });
+            }}
+          />
+
           <button
             onClick={loadCollections}
             disabled={loading}

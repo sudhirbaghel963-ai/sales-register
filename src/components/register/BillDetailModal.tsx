@@ -1,5 +1,6 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { supabase } from '../../lib/supabase';
+import { useAuth } from '../../context/AuthContext';
 import type { BillWithDetails, BillAuditLog, ShopSettings } from '../../types';
 import { formatPaymentModeLabel } from '../../utils/paymentModeUtils';
 
@@ -26,12 +27,13 @@ export const BillDetailModal: React.FC<BillDetailModalProps> = ({
   onCustomerClick,
   shopSettings,
 }) => {
+  const { isSalesOperator } = useAuth();
   const [showThermalReceipt, setShowThermalReceipt] = useState(false);
   const [auditLogs, setAuditLogs] = useState<BillAuditLog[]>([]);
   const [loadingAudit, setLoadingAudit] = useState(false);
 
   useEffect(() => {
-    if (isOpen && bill.id) {
+    if (isOpen && bill.id && !isSalesOperator) {
       const fetchAuditLogs = async () => {
         try {
           setLoadingAudit(true);
@@ -53,7 +55,7 @@ export const BillDetailModal: React.FC<BillDetailModalProps> = ({
 
       fetchAuditLogs();
     }
-  }, [isOpen, bill.id]);
+  }, [isOpen, bill.id, isSalesOperator]);
 
   if (!isOpen) return null;
 
@@ -146,7 +148,7 @@ export const BillDetailModal: React.FC<BillDetailModalProps> = ({
               <div className="space-y-1">
                 <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider">Customer Details</span>
                 {bill.customer ? (
-                  onCustomerClick ? (
+                  onCustomerClick && !isSalesOperator ? (
                     <button
                       type="button"
                       onClick={() => onCustomerClick(bill.customer!.id)}
@@ -166,7 +168,7 @@ export const BillDetailModal: React.FC<BillDetailModalProps> = ({
                     <span>{bill.customer.phone}</span>
                   </p>
                 )}
-                {bill.customer?.address && (
+                {!isSalesOperator && bill.customer?.address && (
                   <p className="text-text-muted flex items-center gap-1">
                     <span className="material-symbols-outlined text-[14px]">location_on</span>
                     <span>{bill.customer.address}</span>

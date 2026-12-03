@@ -1,6 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
-import { emitCacheInvalidation, getCustomersWithBalances, getProductsCatalog } from '../../lib/appCache';
+import { useAuth } from '../../context/AuthContext';
+import {
+  emitCacheInvalidation,
+  getCustomersWithBalances,
+  getProductsCatalog,
+  getPosCustomersLookup,
+  getPosProductsLookup,
+} from '../../lib/appCache';
 import type {
   BillWithDetails,
   Customer,
@@ -44,6 +51,7 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
   onClose,
   onSuccess,
 }) => {
+  const { isSalesOperator } = useAuth();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [activeProductRowId, setActiveProductRowId] = useState<string | null>(null);
@@ -84,10 +92,20 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
       const loadData = async () => {
         try {
           const [custList, prodList] = await Promise.all([
-            getCustomersWithBalances(),
-            getProductsCatalog(),
+            isSalesOperator ? getPosCustomersLookup('', 100) : getCustomersWithBalances(),
+            isSalesOperator ? getPosProductsLookup('', 200) : getProductsCatalog(),
           ]);
-          setCustomers(custList);
+
+          const mergedCustomers = [...custList];
+          if (bill.customer && !mergedCustomers.some((c) => c.id === bill.customer!.id)) {
+            mergedCustomers.unshift({
+              id: bill.customer.id,
+              name: bill.customer.name,
+              phone: bill.customer.phone ?? null,
+            });
+          }
+
+          setCustomers(mergedCustomers);
           setProducts(prodList);
         } catch (err) {
           console.warn('Failed loading auxiliary data:', err);
@@ -130,7 +148,7 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
         ]);
       }
     }
-  }, [isOpen, bill]);
+  }, [isOpen, bill, isSalesOperator]);
 
   // Close product suggestions dropdown when clicking outside
   useEffect(() => {
@@ -338,31 +356,33 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
         throw new Error(rpcError.message || 'Failed to update bill.');
       }
 
-      // Auto-save any new products to the products library (batch insert)
-      try {
-        const currentProductsList = products.length > 0 ? [...products] : await getProductsCatalog();
-        const existingNames = new Set(currentProductsList.map((p) => p.name.trim().toLowerCase()));
-        const toInsert: { name: string; default_unit: string; is_active: boolean }[] = [];
+      // Auto-save any new products to the products library (Admin/Partner only; Sales Operator relies on rpc_edit_bill server-side auto-save)
+      if (!isSalesOperator) {
+        try {
+          const currentProductsList = products.length > 0 ? [...products] : await getProductsCatalog();
+          const existingNames = new Set(currentProductsList.map((p) => p.name.trim().toLowerCase()));
+          const toInsert: { name: string; default_unit: string; is_active: boolean }[] = [];
 
-        for (const item of items) {
-          const cleanName = item.product_name.trim();
-          if (!cleanName) continue;
-          const lower = cleanName.toLowerCase();
-          if (!existingNames.has(lower)) {
-            existingNames.add(lower);
-            toInsert.push({
-              name: cleanName,
-              default_unit: item.unit.trim() || 'Piece',
-              is_active: true,
-            });
+          for (const item of items) {
+            const cleanName = item.product_name.trim();
+            if (!cleanName) continue;
+            const lower = cleanName.toLowerCase();
+            if (!existingNames.has(lower)) {
+              existingNames.add(lower);
+              toInsert.push({
+                name: cleanName,
+                default_unit: item.unit.trim() || 'Piece',
+                is_active: true,
+              });
+            }
           }
-        }
 
-        if (toInsert.length > 0) {
-          await supabase.from('products').insert(toInsert);
+          if (toInsert.length > 0) {
+            await supabase.from('products').insert(toInsert);
+          }
+        } catch (prodSaveErr) {
+          console.warn('Auto-save products library notice:', prodSaveErr);
         }
-      } catch (prodSaveErr) {
-        console.warn('Auto-save products library notice:', prodSaveErr);
       }
 
       emitCacheInvalidation('bill_mutated');
@@ -419,13 +439,19 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
               <input
                 type="date"
                 required
+                min={isSalesOperator ? todayIST : undefined}
                 max={todayIST}
+                disabled={isSalesOperator}
                 value={billDate}
-                onChange={(e) => setBillDate(e.target.value)}
-                className="w-full px-3 py-2 border border-border rounded-lg text-xs focus:ring-1 focus:ring-primary focus:border-primary"
+                onChange={(e) => {
+                  if (!isSalesOperator) setBillDate(e.target.value);
+                }}
+                className="w-full px-3 py-2 border border-border rounded-lg text-xs focus:ring-1 focus:ring-primary focus:border-primary disabled:bg-zinc-100 disabled:text-text-muted disabled:cursor-not-allowed"
               />
               <p className="text-[10px] text-text-muted mt-0.5">
-                Past dates allowed. Future dates forbidden (Max: {todayIST}).
+                {isSalesOperator
+                  ? `Sales Operators can only edit today's bills (${todayIST}).`
+                  : `Past dates allowed. Future dates forbidden (Max: ${todayIST}).`}
               </p>
             </div>
 
@@ -456,14 +482,16 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
                 <span>Customer</span>
                 {paymentMode === 'udhaar' && <span className="text-red-500">* (Mandatory for Credit)</span>}
               </label>
-              <button
-                type="button"
-                onClick={() => setShowNewCustomerModal(true)}
-                className="text-[11px] font-semibold text-primary hover:underline flex items-center gap-1"
-              >
-                <span className="material-symbols-outlined text-[14px]">add</span>
-                <span>New Customer</span>
-              </button>
+              {!isSalesOperator && (
+                <button
+                  type="button"
+                  onClick={() => setShowNewCustomerModal(true)}
+                  className="text-[11px] font-semibold text-primary hover:underline flex items-center gap-1"
+                >
+                  <span className="material-symbols-outlined text-[14px]">add</span>
+                  <span>New Customer</span>
+                </button>
+              )}
             </div>
 
             <div className="relative">
@@ -842,8 +870,8 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
         </form>
       </div>
 
-      {/* Inline New Customer Modal */}
-      {showNewCustomerModal && (
+      {/* Inline New Customer Modal (Admin/Partner only) */}
+      {!isSalesOperator && showNewCustomerModal && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-60 flex items-center justify-center p-4">
           <div className="bg-white border border-border rounded-xl shadow-xl max-w-sm w-full p-4 space-y-3">
             <div className="flex items-center justify-between border-b border-border pb-2">

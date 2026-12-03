@@ -6,6 +6,10 @@ interface CalmOrdersTableProps {
   isLoading?: boolean;
   onViewBill: (bill: Bill) => void;
   onPrintThermal: (bill: Bill) => void;
+  onFilterStateChange?: (
+    tab: 'all' | 'completed' | 'udhaar' | 'cancelled',
+    query: string
+  ) => void;
 }
 
 export const CalmOrdersTable: React.FC<CalmOrdersTableProps> = React.memo(({
@@ -13,9 +17,20 @@ export const CalmOrdersTable: React.FC<CalmOrdersTableProps> = React.memo(({
   isLoading = false,
   onViewBill,
   onPrintThermal,
+  onFilterStateChange,
 }) => {
   const [activeTab, setActiveTab] = useState<'all' | 'completed' | 'udhaar' | 'cancelled'>('all');
   const [filterQuery, setFilterQuery] = useState('');
+
+  const updateTab = (tab: 'all' | 'completed' | 'udhaar' | 'cancelled') => {
+    setActiveTab(tab);
+    onFilterStateChange?.(tab, filterQuery);
+  };
+
+  const updateQuery = (q: string) => {
+    setFilterQuery(q);
+    onFilterStateChange?.(activeTab, q);
+  };
 
   const { completedCount, udhaarCount, cancelledCount } = useMemo(() => {
     let completed = 0;
@@ -82,47 +97,13 @@ export const CalmOrdersTable: React.FC<CalmOrdersTableProps> = React.memo(({
     }
   };
 
-  const handleExport = () => {
-    if (bills.length === 0) {
-      alert('No orders available to export.');
-      return;
-    }
-
-    const headers = [
-      'Bill Number',
-      'Date',
-      'Time',
-      'Customer Name',
-      'Customer Phone',
-      'Payment Mode',
-      'Status',
-      'Total Amount',
-      'Billed By',
-      'Items',
-    ];
-
-    const rows = filteredBills.map((b) => [
-      b.bill_number,
-      b.bill_date,
-      b.time,
-      `"${(b.customer_name || 'Walk-in Customer').replace(/"/g, '""')}"`,
-      `"${b.customer_phone || ''}"`,
-      b.payment_mode,
-      b.status,
-      b.total_amount,
-      `"${(b.created_by_name || '').replace(/"/g, '""')}"`,
-      `"${(b.items_summary || '').replace(/"/g, '""')}"`,
-    ]);
-
-    const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', `sales_orders_${new Date().toISOString().split('T')[0]}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+  const handleExport = async () => {
+    const svc = await import('../../utils/excelExportService');
+    await svc.runSalesPageExport({
+      preset: 'today',
+      activeTab,
+      searchQuery: filterQuery,
+    });
   };
 
   return (
@@ -132,7 +113,7 @@ export const CalmOrdersTable: React.FC<CalmOrdersTableProps> = React.memo(({
         <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
-            onClick={() => setActiveTab('all')}
+            onClick={() => updateTab('all')}
             className={`px-2.5 sm:px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs border-b-2 whitespace-nowrap transition ${
               activeTab === 'all'
                 ? 'border-cm-text text-cm-text font-semibold'
@@ -143,7 +124,7 @@ export const CalmOrdersTable: React.FC<CalmOrdersTableProps> = React.memo(({
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab('completed')}
+            onClick={() => updateTab('completed')}
             className={`px-2.5 sm:px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs border-b-2 whitespace-nowrap transition ${
               activeTab === 'completed'
                 ? 'border-cm-text text-cm-text font-semibold'
@@ -154,7 +135,7 @@ export const CalmOrdersTable: React.FC<CalmOrdersTableProps> = React.memo(({
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab('udhaar')}
+            onClick={() => updateTab('udhaar')}
             className={`px-2.5 sm:px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs border-b-2 whitespace-nowrap transition ${
               activeTab === 'udhaar'
                 ? 'border-cm-text text-cm-text font-semibold'
@@ -165,7 +146,7 @@ export const CalmOrdersTable: React.FC<CalmOrdersTableProps> = React.memo(({
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab('cancelled')}
+            onClick={() => updateTab('cancelled')}
             className={`px-2.5 sm:px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs border-b-2 whitespace-nowrap transition ${
               activeTab === 'cancelled'
                 ? 'border-cm-text text-cm-text font-semibold'
@@ -184,7 +165,7 @@ export const CalmOrdersTable: React.FC<CalmOrdersTableProps> = React.memo(({
             className="h-7 px-2.5 text-xs font-medium text-cm-text bg-cm-surface border border-cm-border hover:bg-cm-surface-hover rounded-cm-input transition flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <span className="material-symbols-outlined text-[14px]">file_download</span>
-            Export
+            Export Excel
           </button>
         </div>
       </div>
@@ -198,7 +179,7 @@ export const CalmOrdersTable: React.FC<CalmOrdersTableProps> = React.memo(({
           <input
             type="text"
             value={filterQuery}
-            onChange={(e) => setFilterQuery(e.target.value)}
+            onChange={(e) => updateQuery(e.target.value)}
             placeholder="Filter orders by customer, items or bill #..."
             className="w-full pl-8 pr-3 py-1.5 text-xs bg-cm-surface border border-cm-border rounded-cm-input text-cm-text placeholder:text-cm-text-disabled focus:outline-none focus:border-cm-primary"
           />

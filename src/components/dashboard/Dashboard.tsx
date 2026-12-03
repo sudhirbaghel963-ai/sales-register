@@ -5,6 +5,8 @@ import { CalmOrdersTable } from './CalmOrdersTable';
 import { supabase } from '../../lib/supabase';
 import { getShopSettings, subscribeCacheInvalidation } from '../../lib/appCache';
 import { getTodayIST } from '../../utils/dateRangeUtils';
+import { formatPaymentModeUpper } from '../../utils/paymentModeUtils';
+import { ExportExcelControl } from '../common/ExportExcelControl';
 import type {
   Bill,
   KPIStats,
@@ -68,6 +70,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNewBillClick, isActive =
   const [selectedBill, setSelectedBill] = useState<Bill | null>(null);
   const [rawBillsMap, setRawBillsMap] = useState<Map<string, any>>(new Map());
   const [billForThermalPrint, setBillForThermalPrint] = useState<PersistedBillResult | null>(null);
+  const [ordersTab, setOrdersTab] = useState<'all' | 'completed' | 'udhaar' | 'cancelled'>('all');
+  const [ordersSearch, setOrdersSearch] = useState('');
 
   const isActiveRef = useRef(isActive);
   isActiveRef.current = isActive;
@@ -441,15 +445,43 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNewBillClick, isActive =
             <span className="sm:hidden font-mono font-medium">{currentDateShort}</span>
           </div>
 
-          <button
-            type="button"
-            onClick={onNewBillClick}
-            className="h-7 sm:h-8 px-2.5 sm:px-3.5 bg-cm-primary hover:bg-cm-primary-hover active:scale-[0.98] text-white text-[11px] sm:text-xs font-semibold rounded-cm-input transition flex items-center gap-1 sm:gap-1.5 shadow-sm shrink-0 whitespace-nowrap"
-          >
-            <span className="material-symbols-outlined text-[15px] sm:text-[16px]">add</span>
-            <span>New Bill</span>
-            <span className="hidden sm:inline font-mono text-[10px] text-zinc-300">(F2)</span>
-          </button>
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <ExportExcelControl
+              title="Sales Records"
+              description="Export sales bills with products, quantities, subtotal, discount & status"
+              defaultPreset="today"
+              buttonVariant="emerald"
+              compactMobile
+              activeFilterSummary={
+                [
+                  ordersTab !== 'all' && `Tab: ${ordersTab === 'udhaar' ? 'Credit' : ordersTab}`,
+                  ordersSearch.trim() && `Filter: "${ordersSearch.trim()}"`,
+                ]
+                  .filter(Boolean)
+                  .join(' • ') || undefined
+              }
+              onExport={async ({ preset, customStart, customEnd }) => {
+                const svc = await import('../../utils/excelExportService');
+                return svc.runSalesPageExport({
+                  preset,
+                  customStart,
+                  customEnd,
+                  activeTab: ordersTab,
+                  searchQuery: ordersSearch,
+                });
+              }}
+            />
+
+            <button
+              type="button"
+              onClick={onNewBillClick}
+              className="h-7 sm:h-8 px-2.5 sm:px-3.5 bg-cm-primary hover:bg-cm-primary-hover active:scale-[0.98] text-white text-[11px] sm:text-xs font-semibold rounded-cm-input transition flex items-center gap-1 sm:gap-1.5 shadow-sm shrink-0 whitespace-nowrap"
+            >
+              <span className="material-symbols-outlined text-[15px] sm:text-[16px]">add</span>
+              <span>New Bill</span>
+              <span className="hidden sm:inline font-mono text-[10px] text-zinc-300">(F2)</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -484,6 +516,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNewBillClick, isActive =
         isLoading={isInitialSkeleton}
         onViewBill={handleViewBill}
         onPrintThermal={handlePrintThermal}
+        onFilterStateChange={(tab, query) => {
+          setOrdersTab(tab);
+          setOrdersSearch(query);
+        }}
       />
 
       {/* Clean Detail Modal */}
@@ -523,7 +559,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNewBillClick, isActive =
               </div>
               <div className="flex justify-between py-1 border-b border-cm-divider">
                 <span className="text-cm-text-muted">Tender Mode:</span>
-                <span className="font-bold uppercase text-cm-text">{selectedBill.payment_mode}</span>
+                <span className="font-bold uppercase text-cm-text">
+                  {formatPaymentModeUpper(selectedBill.payment_mode)}
+                </span>
               </div>
               <div className="flex justify-between py-1 border-b border-cm-divider">
                 <span className="text-cm-text-muted">Billed By Partner:</span>

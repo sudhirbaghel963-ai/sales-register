@@ -27,7 +27,7 @@ export const UserManagementModal: React.FC<{ isOpen: boolean; onClose: () => voi
   const [newUsername, setNewUsername] = useState('');
   const [newFullName, setNewFullName] = useState('');
   const [newPassword, setNewPassword] = useState('');
-  const [newRole, setNewRole] = useState<'admin' | 'partner'>('partner');
+  const [newRole, setNewRole] = useState<'admin' | 'partner' | 'sales_operator'>('partner');
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
@@ -214,10 +214,11 @@ export const UserManagementModal: React.FC<{ isOpen: boolean; onClose: () => voi
               <label className="block text-[11px] font-medium text-text-muted mb-1">Role</label>
               <select
                 value={newRole}
-                onChange={(e) => setNewRole(e.target.value as 'admin' | 'partner')}
+                onChange={(e) => setNewRole(e.target.value as 'admin' | 'partner' | 'sales_operator')}
                 className="w-full px-2 py-1.5 text-xs bg-light-background border border-border rounded-lg text-text-primary focus:outline-none focus:ring-1 focus:ring-primary"
               >
                 <option value="partner">Partner</option>
+                <option value="sales_operator">Sales Operator</option>
                 <option value="admin">Admin</option>
               </select>
             </div>

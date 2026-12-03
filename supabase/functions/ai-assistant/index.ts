@@ -493,6 +493,13 @@ serve(async (req: Request) => {
       return jsonResponse({ error: "Forbidden: Active staff account required." }, 403);
     }
 
+    if (profile.role !== "admin" && profile.role !== "partner") {
+      return jsonResponse(
+        { error: "Forbidden: Apex AI Assistant is restricted to Administrators and Partners." },
+        403
+      );
+    }
+
     // 3. Per-user sliding window rate limit
     const rateCheck = RATE_LIMITER.check(user.id);
     if (!rateCheck.allowed) {

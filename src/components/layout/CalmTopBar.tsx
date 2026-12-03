@@ -10,7 +10,7 @@ interface CalmTopBarProps {
 }
 
 export const CalmTopBar: React.FC<CalmTopBarProps> = React.memo(({ onNewBillClick }) => {
-  const { profile, isAdmin, signOut } = useAuth();
+  const { profile, isAdmin, isSalesOperator, signOut } = useAuth();
   const [isUserModalOpen, setIsUserModalOpen] = useState(false);
   const [searchVal, setSearchVal] = useState('');
 
@@ -31,28 +31,35 @@ export const CalmTopBar: React.FC<CalmTopBarProps> = React.memo(({ onNewBillClic
             <div className="text-xs font-semibold text-cm-text leading-tight flex items-center gap-1.5 truncate">
               <span className="truncate">Apex Trading Co.</span>
               <span className="w-1.5 h-1.5 rounded-full bg-cm-badge-paid-text shrink-0" title="Online Live Sync Active"></span>
+              {isSalesOperator && (
+                <span className="hidden xs:inline-block text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-800 border border-amber-200 uppercase tracking-wider shrink-0">
+                  Sales Operator
+                </span>
+              )}
             </div>
             <div className="text-[9px] sm:text-[10px] text-cm-text-muted leading-none hidden xs:block truncate">
-              Sales Register &amp; Ledger
+              {isSalesOperator ? 'POS Counter Terminal' : 'Sales Register & Ledger'}
             </div>
           </div>
         </div>
 
-        {/* Minimal Calm Search Input - Hidden on narrow mobile, clean on md+ */}
-        <div className="hidden md:block flex-1 max-w-md mx-4 lg:mx-8">
-          <div className="relative">
-            <span className="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-cm-text-disabled text-[16px]">
-              search
-            </span>
-            <input
-              type="text"
-              value={searchVal}
-              onChange={(e) => setSearchVal(e.target.value)}
-              placeholder="Search bills, customers, items..."
-              className="w-full pl-8 pr-3 py-1.5 text-xs bg-cm-surface border border-cm-border-input hover:border-cm-text-muted focus:border-cm-primary rounded-cm-input text-cm-text placeholder:text-cm-text-disabled focus:outline-none transition"
-            />
+        {/* Minimal Calm Search Input - Hidden for Sales Operator & narrow mobile */}
+        {!isSalesOperator && (
+          <div className="hidden md:block flex-1 max-w-md mx-4 lg:mx-8">
+            <div className="relative">
+              <span className="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-cm-text-disabled text-[16px]">
+                search
+              </span>
+              <input
+                type="text"
+                value={searchVal}
+                onChange={(e) => setSearchVal(e.target.value)}
+                placeholder="Search bills, customers, items..."
+                className="w-full pl-8 pr-3 py-1.5 text-xs bg-cm-surface border border-cm-border-input hover:border-cm-text-muted focus:border-cm-primary rounded-cm-input text-cm-text placeholder:text-cm-text-disabled focus:outline-none transition"
+              />
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Actions & Profile */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">

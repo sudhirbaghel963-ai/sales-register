@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
 import { getProductsCatalog, subscribeCacheInvalidation } from '../../lib/appCache';
 import type { Product } from '../../types';
+import { ExportExcelControl } from '../common/ExportExcelControl';
 
 const ProductModal = lazy(() =>
   import('./ProductModal').then((m) => ({ default: m.ProductModal }))
@@ -125,7 +126,24 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({ isActive = true 
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <ExportExcelControl
+            title="Products"
+            description="Export product quantities sold, sales value & bill counts"
+            defaultPreset="this_month"
+            compactMobile
+            activeFilterSummary={searchQuery.trim() ? `Search: "${searchQuery.trim()}"` : undefined}
+            onExport={async ({ preset, customStart, customEnd }) => {
+              const svc = await import('../../utils/excelExportService');
+              return svc.runProductsPageExport({
+                preset,
+                customStart,
+                customEnd,
+                searchQuery,
+              });
+            }}
+          />
+
           <button
             type="button"
             onClick={() => loadProducts(true)}

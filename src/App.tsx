@@ -19,6 +19,11 @@ const NewBillPOS = lazy(() =>
 const SalesRegister = lazy(() =>
   import('./components/register/SalesRegister').then((m) => ({ default: m.SalesRegister }))
 );
+const SalesOperatorTodaySales = lazy(() =>
+  import('./components/register/SalesOperatorTodaySales').then((m) => ({
+    default: m.SalesOperatorTodaySales,
+  }))
+);
 const CustomersDirectoryScreen = lazy(() =>
   import('./components/customers/CustomersDirectoryScreen').then((m) => ({
     default: m.CustomersDirectoryScreen,
@@ -71,6 +76,7 @@ const PageSkeleton = () => (
 const KNOWN_TABS = new Set([
   'dashboard',
   'pos',
+  'operator_sales',
   'register',
   'customers',
   'khata',
@@ -82,20 +88,46 @@ const KNOWN_TABS = new Set([
   'users',
 ]);
 
+const OPERATOR_ALLOWED_TABS = new Set(['pos', 'operator_sales']);
+
 function MainApp() {
-  const { user, profile, loading } = useAuth();
+  const { user, profile, loading, isSalesOperator, hasFullAccess } = useAuth();
   const [currentTab, setCurrentTab] = useState('dashboard');
   const [visitedTabs, setVisitedTabs] = useState<Set<string>>(() => new Set(['dashboard']));
 
-  const switchTab = useCallback((tab: string) => {
-    setCurrentTab(tab);
-    setVisitedTabs((prev) => {
-      if (prev.has(tab)) return prev;
-      const next = new Set(prev);
-      next.add(tab);
-      return next;
-    });
-  }, []);
+  const switchTab = useCallback(
+    (tab: string) => {
+      const targetTab =
+        isSalesOperator && !OPERATOR_ALLOWED_TABS.has(tab) ? 'operator_sales' : tab;
+      setCurrentTab(targetTab);
+      setVisitedTabs((prev) => {
+        if (prev.has(targetTab)) return prev;
+        const next = new Set(prev);
+        next.add(targetTab);
+        return next;
+      });
+    },
+    [isSalesOperator]
+  );
+
+  // Enforce strict simplified route isolation whenever a Sales Operator logs in or switches accounts
+  useEffect(() => {
+    if (!profile?.is_active) return;
+
+    if (isSalesOperator) {
+      setCurrentTab((prev) => (OPERATOR_ALLOWED_TABS.has(prev) ? prev : 'pos'));
+      setVisitedTabs((prev) => {
+        const filtered = new Set<string>();
+        prev.forEach((t) => {
+          if (OPERATOR_ALLOWED_TABS.has(t)) filtered.add(t);
+        });
+        if (filtered.size === 0) filtered.add('pos');
+        return filtered;
+      });
+    } else if (!KNOWN_TABS.has(currentTab) || currentTab === 'operator_sales') {
+      switchTab('dashboard');
+    }
+  }, [profile?.id, profile?.role, profile?.is_active, isSalesOperator, currentTab, switchTab]);
 
   const handleNewBillClick = useCallback(() => {
     switchTab('pos');
@@ -113,11 +145,16 @@ function MainApp() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [switchTab]);
 
-  // Idle-prefetch common route chunks after authenticated Dashboard renders
+  // Idle-prefetch common route chunks after authenticated Dashboard renders (only for full-access staff)
   useEffect(() => {
     if (!user || !profile?.is_active) return;
 
     const prefetchChunks = () => {
+      if (isSalesOperator) {
+        import('./components/billing/NewBillPOS');
+        import('./components/register/SalesOperatorTodaySales');
+        return;
+      }
       import('./components/billing/NewBillPOS');
       import('./components/register/SalesRegister');
       import('./components/customers/CustomersDirectoryScreen');
@@ -140,7 +177,7 @@ function MainApp() {
 
     const timer = setTimeout(prefetchChunks, 1200);
     return () => clearTimeout(timer);
-  }, [user, profile?.is_active]);
+  }, [user, profile?.is_active, isSalesOperator]);
 
   if (loading) {
     return (
@@ -190,7 +227,26 @@ function MainApp() {
 
         <main className="flex-1 p-2.5 sm:p-5 lg:p-6 max-w-7xl w-full mx-auto pb-24 lg:pb-8 overflow-x-hidden">
           <Suspense fallback={<PageSkeleton />}>
-            {visitedTabs.has('dashboard') && (
+            {visitedTabs.has('pos') && (
+              <div className={currentTab === 'pos' ? '' : 'hidden'}>
+                <NewBillPOS
+                  isActive={currentTab === 'pos'}
+                  onBillCreated={handleBillCreated}
+                  onCancel={() => switchTab(isSalesOperator ? 'operator_sales' : 'dashboard')}
+                />
+              </div>
+            )}
+
+            {isSalesOperator && visitedTabs.has('operator_sales') && (
+              <div className={currentTab === 'operator_sales' ? '' : 'hidden'}>
+                <SalesOperatorTodaySales
+                  isActive={currentTab === 'operator_sales'}
+                  onNewBillClick={handleNewBillClick}
+                />
+              </div>
+            )}
+
+            {hasFullAccess && visitedTabs.has('dashboard') && (
               <div className={currentTab === 'dashboard' ? '' : 'hidden'}>
                 <Dashboard
                   isActive={currentTab === 'dashboard'}
@@ -199,17 +255,7 @@ function MainApp() {
               </div>
             )}
 
-            {visitedTabs.has('pos') && (
-              <div className={currentTab === 'pos' ? '' : 'hidden'}>
-                <NewBillPOS
-                  isActive={currentTab === 'pos'}
-                  onBillCreated={handleBillCreated}
-                  onCancel={() => switchTab('dashboard')}
-                />
-              </div>
-            )}
-
-            {visitedTabs.has('register') && (
+            {hasFullAccess && visitedTabs.has('register') && (
               <div className={currentTab === 'register' ? '' : 'hidden'}>
                 <SalesRegister
                   isActive={currentTab === 'register'}
@@ -218,49 +264,49 @@ function MainApp() {
               </div>
             )}
 
-            {visitedTabs.has('customers') && (
+            {hasFullAccess && visitedTabs.has('customers') && (
               <div className={currentTab === 'customers' ? '' : 'hidden'}>
                 <CustomersDirectoryScreen isActive={currentTab === 'customers'} />
               </div>
             )}
 
-            {visitedTabs.has('khata') && (
+            {hasFullAccess && visitedTabs.has('khata') && (
               <div className={currentTab === 'khata' ? '' : 'hidden'}>
                 <UdhaarKhataScreen isActive={currentTab === 'khata'} />
               </div>
             )}
 
-            {visitedTabs.has('collections') && (
+            {hasFullAccess && visitedTabs.has('collections') && (
               <div className={currentTab === 'collections' ? '' : 'hidden'}>
                 <CollectionsHistoryScreen isActive={currentTab === 'collections'} />
               </div>
             )}
 
-            {visitedTabs.has('products') && (
+            {hasFullAccess && visitedTabs.has('products') && (
               <div className={currentTab === 'products' ? '' : 'hidden'}>
                 <ProductsScreen isActive={currentTab === 'products'} />
               </div>
             )}
 
-            {visitedTabs.has('analytics') && (
+            {hasFullAccess && visitedTabs.has('analytics') && (
               <div className={currentTab === 'analytics' ? '' : 'hidden'}>
                 <AnalyticsScreen isActive={currentTab === 'analytics'} />
               </div>
             )}
 
-            {visitedTabs.has('reports') && (
+            {hasFullAccess && visitedTabs.has('reports') && (
               <div className={currentTab === 'reports' ? '' : 'hidden'}>
                 <ReportsScreen isActive={currentTab === 'reports'} />
               </div>
             )}
 
-            {visitedTabs.has('settings') && (
+            {hasFullAccess && visitedTabs.has('settings') && (
               <div className={currentTab === 'settings' ? '' : 'hidden'}>
                 <ShopSettingsScreen />
               </div>
             )}
 
-            {visitedTabs.has('users') && (
+            {hasFullAccess && visitedTabs.has('users') && (
               <div className={currentTab === 'users' ? '' : 'hidden'}>
                 <UserManagementScreen />
               </div>
@@ -276,10 +322,10 @@ function MainApp() {
                   This section connects directly to your Sales Register database.
                 </p>
                 <button
-                  onClick={() => switchTab('dashboard')}
+                  onClick={() => switchTab(isSalesOperator ? 'operator_sales' : 'dashboard')}
                   className="mt-1 px-3 py-1.5 text-xs font-semibold text-text-primary bg-light-background hover:bg-zinc-200 border border-border rounded-lg transition"
                 >
-                  ← Back to Overview
+                  ← Back
                 </button>
               </div>
             )}
@@ -296,10 +342,12 @@ function MainApp() {
         />
       </div>
 
-      {/* 5. Lazy-loaded Apex AI Assistant (Authenticated Staff Only) */}
-      <Suspense fallback={null}>
-        <AIAssistantWidget key={user.id} />
-      </Suspense>
+      {/* 5. Lazy-loaded Apex AI Assistant (Admin & Partner Only — Blocked for Sales Operator) */}
+      {hasFullAccess && (
+        <Suspense fallback={null}>
+          <AIAssistantWidget key={user.id} />
+        </Suspense>
+      )}
     </div>
   );
 }

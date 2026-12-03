@@ -1,4 +1,5 @@
 import React from 'react';
+import { useAuth } from '../../context/AuthContext';
 
 interface CalmBottomNavProps {
   currentTab: string;
@@ -11,6 +12,42 @@ export const CalmBottomNav: React.FC<CalmBottomNavProps> = React.memo(({
   onTabChange,
   onNewBillClick,
 }) => {
+  const { isSalesOperator } = useAuth();
+
+  if (isSalesOperator) {
+    return (
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 bg-cm-surface/95 backdrop-blur-md border-t border-cm-border z-40 px-4 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] shadow-cm-sheet select-none">
+        <div className="grid grid-cols-2 gap-3 items-center max-w-md mx-auto">
+          <button
+            type="button"
+            onClick={onNewBillClick}
+            className={`flex items-center justify-center gap-1.5 py-2 rounded-cm-input text-xs transition ${
+              currentTab === 'pos'
+                ? 'bg-cm-primary text-white font-bold shadow-xs'
+                : 'text-cm-text-muted hover:text-cm-text border border-cm-border bg-cm-surface-subtle'
+            }`}
+          >
+            <span className="material-symbols-outlined text-[18px]">point_of_sale</span>
+            <span>New Sale</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onTabChange('operator_sales')}
+            className={`flex items-center justify-center gap-1.5 py-2 rounded-cm-input text-xs transition ${
+              currentTab === 'operator_sales'
+                ? 'bg-cm-primary text-white font-bold shadow-xs'
+                : 'text-cm-text-muted hover:text-cm-text border border-cm-border bg-cm-surface-subtle'
+            }`}
+          >
+            <span className="material-symbols-outlined text-[18px]">today</span>
+            <span>Today&apos;s Sales</span>
+          </button>
+        </div>
+      </nav>
+    );
+  }
+
   return (
     <nav className="lg:hidden fixed bottom-0 inset-x-0 bg-cm-surface/95 backdrop-blur-md border-t border-cm-border z-40 px-1 sm:px-2 pt-1 pb-[max(0.35rem,env(safe-area-inset-bottom))] shadow-cm-sheet select-none">
       <div className="grid grid-cols-7 items-center max-w-lg mx-auto">

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspens
 import { supabase } from '../../lib/supabase';
 import { subscribeCacheInvalidation } from '../../lib/appCache';
 import type { CustomerWithStats } from '../../types';
+import { ExportExcelControl } from '../common/ExportExcelControl';
 
 const CustomerDetailDrawer = lazy(() =>
   import('../customers/CustomerDetailDrawer').then((m) => ({ default: m.CustomerDetailDrawer }))
@@ -268,6 +269,34 @@ export const UdhaarKhataScreen: React.FC<UdhaarKhataScreenProps> = ({ isActive =
           <p className="text-xs text-cm-text-muted">
             Dedicated customer credit ledger, recovery reconciliation &amp; debtor account tracking
           </p>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <ExportExcelControl
+            title="Outstanding Balances"
+            description="Opening balance, period credit, payments, adjustments & closing balance"
+            defaultPreset="this_month"
+            activeFilterSummary={
+              [
+                searchQuery.trim() && `Search: "${searchQuery.trim()}"`,
+                statusFilter !== 'all' && `Status: ${statusFilter}`,
+                `Sort: ${sortBy.replace('_', ' ')}`,
+              ]
+                .filter(Boolean)
+                .join(' • ')
+            }
+            onExport={async ({ preset, customStart, customEnd }) => {
+              const svc = await import('../../utils/excelExportService');
+              return svc.runOutstandingBalancesPageExport({
+                preset,
+                customStart,
+                customEnd,
+                searchQuery,
+                statusFilter,
+                sortBy,
+              });
+            }}
+          />
         </div>
       </div>
 

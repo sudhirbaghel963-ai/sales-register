@@ -1,8 +1,11 @@
 import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { supabase } from '../../lib/supabase';
+import { useAuth } from '../../context/AuthContext';
 import {
   getCustomersWithBalances,
   getProductsCatalog,
+  getPosCustomersLookup,
+  getPosProductsLookup,
   getShopSettings,
   emitCacheInvalidation,
   subscribeCacheInvalidation,
@@ -43,6 +46,8 @@ function highlightMatch(text: string, query: string) {
 }
 
 export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel, isActive = true }) => {
+  const { isSalesOperator } = useAuth();
+
   // --- Form State ---
   const [billDate, setBillDate] = useState<string>(() => {
     // Current date in IST (Asia/Kolkata) format YYYY-MM-DD
@@ -113,21 +118,25 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
 
   const loadCustomers = useCallback(async (force = false) => {
     try {
-      const list = await getCustomersWithBalances(force);
+      const list = isSalesOperator
+        ? await getPosCustomersLookup('', 50)
+        : await getCustomersWithBalances(force);
       setCustomers(list);
     } catch (err) {
       console.warn('Customer load skipped:', err);
     }
-  }, []);
+  }, [isSalesOperator]);
 
   const loadProducts = useCallback(async (force = false) => {
     try {
-      const list = await getProductsCatalog(force);
+      const list = isSalesOperator
+        ? await getPosProductsLookup('', 100)
+        : await getProductsCatalog(force);
       setProducts(list);
     } catch (err) {
       console.warn('Product load skipped:', err);
     }
-  }, []);
+  }, [isSalesOperator]);
 
   const loadShopSettings = useCallback(async (force = false) => {
     try {
@@ -188,6 +197,24 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
 
     searchTimeoutRefCust.current = setTimeout(async () => {
       try {
+        if (isSalesOperator) {
+          const custData = await getPosCustomersLookup(cleanQ, 15);
+          if (custData.length > 0) {
+            setCustomers((prev) => {
+              const existingMap = new Map(prev.map((c) => [c.id, c]));
+              let changed = false;
+              for (const item of custData) {
+                if (!existingMap.has(item.id)) {
+                  existingMap.set(item.id, item);
+                  changed = true;
+                }
+              }
+              return changed ? Array.from(existingMap.values()) : prev;
+            });
+          }
+          return;
+        }
+
         const { data: custData, error: custErr } = await supabase
           .from('customers')
           .select('*')
@@ -233,12 +260,17 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
 
     searchTimeoutRef.current = setTimeout(async () => {
       try {
-        const { data, error } = await supabase
-          .from('products')
-          .select('*')
-          .ilike('name', `%${cleanQ}%`)
-          .limit(10);
-        if (!error && data && data.length > 0) {
+        const data = isSalesOperator
+          ? await getPosProductsLookup(cleanQ, 15)
+          : (
+              await supabase
+                .from('products')
+                .select('*')
+                .ilike('name', `%${cleanQ}%`)
+                .limit(10)
+            ).data;
+
+        if (data && data.length > 0) {
           setProducts((prev) => {
             const existingMap = new Map(prev.map((p) => [p.id, p]));
             let changed = false;
@@ -481,7 +513,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
       }
 
       const phonePromise =
-        updateCustomerPhone && selectedCustomer && cleanWA
+        !isSalesOperator && updateCustomerPhone && selectedCustomer && cleanWA
           ? supabase
               .from('customers')
               .update({ phone: cleanWA })
@@ -492,7 +524,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
           : Promise.resolve();
 
       const productInsertPromise =
-        newProductsPayload.length > 0
+        !isSalesOperator && newProductsPayload.length > 0
           ? supabase
               .from('products')
               .insert(newProductsPayload)
@@ -875,7 +907,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
                       ) : (
                         <span className="font-sans italic text-zinc-400">No phone</span>
                       )}
-                      {selectedCustomer.address && (
+                      {!isSalesOperator && selectedCustomer.address && (
                         <span className="font-sans truncate max-w-[180px]">· {selectedCustomer.address}</span>
                       )}
                     </div>
@@ -883,24 +915,26 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
                 </div>
 
                 <div className="flex items-center gap-2.5 self-end sm:self-center shrink-0">
-                  {Number(selectedCustomer.current_balance) > 0 ? (
-                    <div className="text-right">
-                      <span className="text-[9px] uppercase tracking-wider font-bold text-amber-900 block">
-                        Outstanding Balance
-                      </span>
-                      <span className="text-xs font-extrabold text-amber-900 px-2.5 py-0.5 rounded bg-amber-100 border border-amber-300 inline-block font-mono">
-                        ₹{Number(selectedCustomer.current_balance).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                      </span>
-                    </div>
-                  ) : (
-                    <div className="text-right">
-                      <span className="text-[9px] uppercase tracking-wider font-semibold text-emerald-800 block">
-                        Account Balance
-                      </span>
-                      <span className="text-xs font-bold text-emerald-800 px-2.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 inline-block">
-                        Clear (₹0.00)
-                      </span>
-                    </div>
+                  {!isSalesOperator && (
+                    Number(selectedCustomer.current_balance) > 0 ? (
+                      <div className="text-right">
+                        <span className="text-[9px] uppercase tracking-wider font-bold text-amber-900 block">
+                          Outstanding Balance
+                        </span>
+                        <span className="text-xs font-extrabold text-amber-900 px-2.5 py-0.5 rounded bg-amber-100 border border-amber-300 inline-block font-mono">
+                          ₹{Number(selectedCustomer.current_balance).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="text-right">
+                        <span className="text-[9px] uppercase tracking-wider font-semibold text-emerald-800 block">
+                          Account Balance
+                        </span>
+                        <span className="text-xs font-bold text-emerald-800 px-2.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 inline-block">
+                          Clear (₹0.00)
+                        </span>
+                      </div>
+                    )
                   )}
 
                   <button
@@ -999,19 +1033,21 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
                       </button>
                     )}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setNewCustName(customerSearch.trim());
-                      setIsAddingCustomer(true);
-                      setShowCustomerDropdown(false);
-                    }}
-                    className="px-3 py-2 bg-white hover:bg-light-background text-primary border border-primary/30 rounded-lg text-xs font-semibold flex items-center gap-1 transition shrink-0"
-                  >
-                    <span className="material-symbols-outlined text-[16px]">person_add</span>
-                    <span className="hidden sm:inline">New Customer</span>
-                    <span className="sm:hidden">New</span>
-                  </button>
+                  {!isSalesOperator && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNewCustName(customerSearch.trim());
+                        setIsAddingCustomer(true);
+                        setShowCustomerDropdown(false);
+                      }}
+                      className="px-3 py-2 bg-white hover:bg-light-background text-primary border border-primary/30 rounded-lg text-xs font-semibold flex items-center gap-1 transition shrink-0"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">person_add</span>
+                      <span className="hidden sm:inline">New Customer</span>
+                      <span className="sm:hidden">New</span>
+                    </button>
+                  )}
                 </div>
 
                 {/* Smart Customer Suggestions Dropdown */}
@@ -1065,47 +1101,51 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
                                 ) : (
                                   <span className="italic font-sans text-[10px]">No phone</span>
                                 )}
-                                {cust.address && (
+                                {!isSalesOperator && cust.address && (
                                   <span className="truncate max-w-[120px] font-sans">· {cust.address}</span>
                                 )}
                               </div>
                             </div>
                           </div>
 
-                          <div className="shrink-0 text-right">
-                            {hasUdhaar ? (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 whitespace-nowrap">
-                                Due: ₹{Number(cust.current_balance).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                              </span>
-                            ) : (
-                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 whitespace-nowrap">
-                                Clear
-                              </span>
-                            )}
-                          </div>
+                          {!isSalesOperator && (
+                            <div className="shrink-0 text-right">
+                              {hasUdhaar ? (
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 whitespace-nowrap">
+                                  Due: ₹{Number(cust.current_balance).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                                </span>
+                              ) : (
+                                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 whitespace-nowrap">
+                                  Clear
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </div>
                       );
                     })}
 
                     {filteredCustomers.length === 0 && (
                       <div className="p-3 text-center text-xs text-text-muted">
-                        <div>No existing customer found matching "{customerSearch}".</div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setNewCustName(customerSearch.trim());
-                            setIsAddingCustomer(true);
-                            setShowCustomerDropdown(false);
-                          }}
-                          className="mt-1.5 inline-flex items-center gap-1 text-primary font-bold hover:underline"
-                        >
-                          <span className="material-symbols-outlined text-[15px]">person_add</span>
-                          <span>Add "{customerSearch.trim()}" as new customer</span>
-                        </button>
+                        <div>No existing customer found matching &quot;{customerSearch}&quot;.</div>
+                        {!isSalesOperator && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setNewCustName(customerSearch.trim());
+                              setIsAddingCustomer(true);
+                              setShowCustomerDropdown(false);
+                            }}
+                            className="mt-1.5 inline-flex items-center gap-1 text-primary font-bold hover:underline"
+                          >
+                            <span className="material-symbols-outlined text-[15px]">person_add</span>
+                            <span>Add &quot;{customerSearch.trim()}&quot; as new customer</span>
+                          </button>
+                        )}
                       </div>
                     )}
 
-                    {filteredCustomers.length > 0 && (
+                    {!isSalesOperator && filteredCustomers.length > 0 && (
                       <div
                         onClick={() => {
                           setNewCustName(customerSearch.trim());
@@ -1115,7 +1155,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
                         className="p-2 bg-light-background hover:bg-zinc-100 cursor-pointer text-xs text-primary font-semibold flex items-center justify-center gap-1.5 border-t border-border-subtle"
                       >
                         <span className="material-symbols-outlined text-[15px]">add_circle</span>
-                        <span>Add "{customerSearch.trim()}" as new customer instead</span>
+                        <span>Add &quot;{customerSearch.trim()}&quot; as new customer instead</span>
                       </div>
                     )}
                   </div>
@@ -1168,8 +1208,8 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
                 )}
               </div>
 
-              {/* Optional Prompt to update existing customer contact */}
-              {selectedCustomer && whatsappNumber && whatsappNumber !== selectedCustomer.phone?.replace(/\D/g, '').slice(-10) && (
+              {/* Optional Prompt to update existing customer contact (Admin/Partner only) */}
+              {!isSalesOperator && selectedCustomer && whatsappNumber && whatsappNumber !== selectedCustomer.phone?.replace(/\D/g, '').slice(-10) && (
                 <div className="mt-2 flex items-center gap-2 text-[11px] text-text-secondary bg-zinc-50 p-2 rounded-lg border border-zinc-200">
                   <input
                     type="checkbox"
@@ -1419,12 +1459,17 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
               <input
                 type="date"
                 required
+                disabled={isSalesOperator}
                 value={billDate}
-                onChange={(e) => setBillDate(e.target.value)}
-                className="w-full px-3 py-2 text-xs bg-light-background border border-border rounded-lg text-text-primary font-mono focus:outline-none focus:border-primary focus:bg-white"
+                onChange={(e) => {
+                  if (!isSalesOperator) setBillDate(e.target.value);
+                }}
+                className="w-full px-3 py-2 text-xs bg-light-background border border-border rounded-lg text-text-primary font-mono focus:outline-none focus:border-primary focus:bg-white disabled:bg-zinc-100 disabled:text-text-muted disabled:cursor-not-allowed"
               />
               <span className="text-[10px] text-text-muted block mt-1">
-                Past dates allowed. Future dates blocked.
+                {isSalesOperator
+                  ? 'Locked to today’s business date (IST).'
+                  : 'Past dates allowed. Future dates blocked.'}
               </span>
             </div>
 
