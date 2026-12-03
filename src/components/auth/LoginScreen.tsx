@@ -62,7 +62,7 @@ export const LoginScreen: React.FC = () => {
               type="text"
               value={userId}
               onChange={(e) => setUserId(e.target.value)}
-              placeholder="e.g. sudhirbaghel963@gmail.com or partner_rahul"
+              placeholder="Enter email or User ID"
               autoComplete="username"
               className="w-full px-3 py-2 text-xs bg-cm-surface border border-cm-border-input hover:border-cm-text-muted focus:border-cm-primary rounded-cm-input text-cm-text placeholder:text-cm-text-disabled focus:outline-none transition"
             />
@@ -97,46 +97,6 @@ export const LoginScreen: React.FC = () => {
             )}
           </button>
         </form>
-
-        {/* Quick Demo Credentials Footer */}
-        <div className="pt-3 border-t border-cm-divider text-[11px] text-cm-text-muted space-y-1.5">
-          <div className="font-semibold text-cm-text flex items-center justify-between">
-            <span>Quick Auto-Fill:</span>
-            <span className="text-[10px] text-cm-badge-paid-text font-normal">Active</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setUserId('sudhirbaghel963@gmail.com');
-              setPassword('');
-            }}
-            className="w-full text-left flex justify-between items-center p-2 rounded-cm-input bg-cm-surface-subtle hover:bg-cm-surface-hover border border-cm-border transition cursor-pointer"
-          >
-            <div>
-              <span className="font-semibold text-cm-text block">Admin Account</span>
-              <span className="font-mono text-[10px] text-cm-text-muted">sudhirbaghel963@gmail.com</span>
-            </div>
-            <span className="text-[10px] font-semibold text-cm-text bg-cm-surface px-2 py-0.5 rounded border border-cm-border">
-              Fill Admin
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setUserId('sudhirbaghel302@gmail.com');
-              setPassword('User@123');
-            }}
-            className="w-full text-left flex justify-between items-center p-2 rounded-cm-input bg-cm-surface-subtle hover:bg-cm-surface-hover border border-cm-border transition cursor-pointer"
-          >
-            <div>
-              <span className="font-semibold text-cm-text block">Partner Account</span>
-              <span className="font-mono text-[10px] text-cm-text-muted">sudhirbaghel302@gmail.com • User@123</span>
-            </div>
-            <span className="text-[10px] font-semibold text-cm-text bg-cm-surface px-2 py-0.5 rounded border border-cm-border">
-              Fill Partner
-            </span>
-          </button>
-        </div>
       </div>
     </div>
   );
