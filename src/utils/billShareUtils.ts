@@ -8,7 +8,12 @@ import {
   formatWhatsAppMessage,
 } from './phoneNotesUtils';
 import { formatPaymentModeUpper } from './paymentModeUtils';
-import { formatAdjustmentINR, resolveBillFinancials } from './billAdjustmentUtils';
+import { formatAdjustmentINR, resolveBillFinancials, roundCurrency } from './billAdjustmentUtils';
+import {
+  DEJAVU_SANS_REGULAR_B64,
+  DEJAVU_SANS_BOLD_B64,
+  DEJAVU_SANS_OBLIQUE_B64,
+} from './pdfFonts';
 
 export {
   validateIndianPhone,
@@ -18,18 +23,63 @@ export {
   formatWhatsAppMessage,
 };
 
+function registerPdfFonts(doc: jsPDF): void {
+  doc.addFileToVFS('DejaVuSans.ttf', DEJAVU_SANS_REGULAR_B64);
+  doc.addFont('DejaVuSans.ttf', 'DejaVuSans', 'normal');
+
+  doc.addFileToVFS('DejaVuSans-Bold.ttf', DEJAVU_SANS_BOLD_B64);
+  doc.addFont('DejaVuSans-Bold.ttf', 'DejaVuSans', 'bold');
+
+  doc.addFileToVFS('DejaVuSans-Oblique.ttf', DEJAVU_SANS_OBLIQUE_B64);
+  doc.addFont('DejaVuSans-Oblique.ttf', 'DejaVuSans', 'italic');
+}
+
+function formatPdfNumber(value: number): string {
+  return roundCurrency(value).toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+function formatPdfCurrency(value: number): string {
+  return `₹${formatPdfNumber(value)}`;
+}
+
+function formatPdfQuantity(quantity: number): string {
+  const n = Number(quantity) || 0;
+  return Number.isInteger(n)
+    ? n.toLocaleString('en-IN')
+    : n.toLocaleString('en-IN', { maximumFractionDigits: 3 });
+}
+
 /**
- * Generates an 80mm PDF receipt using jsPDF.
+ * Normalizes punctuation and spaces to characters present in the embedded
+ * DejaVuSans font subset, stripping any unsupported formatting characters.
  */
-export function generateBillPDF(
+function sanitizePdfText(text: string): string {
+  return String(text || '')
+    .replace(/\u00A0/g, ' ')
+    .replace(/\u00B9/g, '');
+}
+
+function renderReceiptIntoDoc(
+  doc: jsPDF,
   bill: PersistedBillResult,
   shopSettings?: ShopSettings | null
-): { doc: jsPDF; blob: Blob; file: File; fileName: string } {
-  const shopName = shopSettings?.shop_name || 'Apex Trading Co.';
-  const shopAddress = shopSettings?.address || '123 Market Road, Commercial Complex';
-  const shopPhone = shopSettings?.phone || '+91 98765 43210';
-  const shopGstin = shopSettings?.gstin || '';
-  const footerMessage = shopSettings?.receipt_footer_message || 'Thank you for your business!';
+): number {
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const marginX = 6;
+  const rightX = pageWidth - marginX;
+  const contentWidth = rightX - marginX;
+  const financials = resolveBillFinancials(bill);
+
+  const shopName = sanitizePdfText(shopSettings?.shop_name || 'Apex Trading Co.');
+  const shopAddress = sanitizePdfText(shopSettings?.address || '123 Market Road, Commercial Complex');
+  const shopPhone = sanitizePdfText(shopSettings?.phone || '+91 98765 43210');
+  const shopGstin = sanitizePdfText(shopSettings?.gstin || '');
+  const footerMessage = sanitizePdfText(
+    shopSettings?.receipt_footer_message || 'Thank you for your business!'
+  );
 
   const formattedDate = new Date(bill.created_at || Date.now()).toLocaleDateString('en-IN', {
     day: '2-digit',
@@ -41,163 +91,202 @@ export function generateBillPDF(
     minute: '2-digit',
   });
 
-  // Calculate dynamic page height for 80mm thermal/receipt format
-  const financials = resolveBillFinancials(bill);
-  const baseHeight = financials.hasAdjustment ? 128 : 120;
-  const itemsHeight = bill.items.length * 8;
-  const totalHeight = Math.max(140, baseHeight + itemsHeight);
+  doc.setCharSpace(0);
+  let y = 9;
+
+  // --- Header ---
+  doc.setFont('DejaVuSans', 'bold');
+  doc.setFontSize(12);
+  const titleLines = doc.splitTextToSize(shopName.toUpperCase(), contentWidth);
+  doc.text(titleLines, pageWidth / 2, y, { align: 'center' });
+  y += titleLines.length * 4.8;
+
+  doc.setFont('DejaVuSans', 'normal');
+  doc.setFontSize(8);
+  if (shopAddress) {
+    const addressLines = doc.splitTextToSize(shopAddress, contentWidth);
+    doc.text(addressLines, pageWidth / 2, y, { align: 'center' });
+    y += addressLines.length * 3.7;
+  }
+  if (shopPhone) {
+    doc.text(`Ph: ${shopPhone}`, pageWidth / 2, y, { align: 'center' });
+    y += 3.7;
+  }
+  if (shopGstin) {
+    doc.setFont('DejaVuSans', 'bold');
+    doc.text(`GSTIN: ${shopGstin}`, pageWidth / 2, y, { align: 'center' });
+    y += 4.2;
+  }
+
+  // Dashed separator
+  doc.setDrawColor(120);
+  doc.setLineWidth(0.25);
+  doc.setLineDashPattern([1.2, 1.2], 0);
+  doc.line(marginX, y, rightX, y);
+  y += 4.5;
+
+  // --- Meta Section ---
+  const drawMetaRow = (label: string, value: string, boldValue = false) => {
+    doc.setFont('DejaVuSans', 'normal');
+    doc.setFontSize(7.5);
+    doc.text(label, marginX, y);
+
+    doc.setFont('DejaVuSans', boldValue ? 'bold' : 'normal');
+    const maxValWidth = contentWidth - 29;
+    const valLines = doc.splitTextToSize(sanitizePdfText(value), maxValWidth);
+    valLines.forEach((line: string, idx: number) => {
+      doc.text(line, rightX, y + idx * 3.7, { align: 'right' });
+    });
+    y += Math.max(1, valLines.length) * 3.9;
+  };
+
+  drawMetaRow('Invoice No:', bill.bill_number, true);
+  drawMetaRow('Date & Time:', `${formattedDate} ${formattedTime}`, false);
+  drawMetaRow(
+    'Customer:',
+    bill.customer ? bill.customer.name : 'Walk-in Customer',
+    true
+  );
+
+  const waNum =
+    bill.whatsapp_number ||
+    bill.customer?.phone ||
+    extractWhatsAppNumberFromNotes(bill.notes);
+  if (waNum) {
+    drawMetaRow('Mobile / WA:', waNum, false);
+  }
+
+  drawMetaRow('Payment Tender:', formatPaymentModeUpper(bill.payment_mode), true);
+  y += 1.5;
+
+  // --- 5-Column Line Items Table ---
+  // Page width 105mm (6mm margins => 93mm content: 6..99):
+  // Item (30mm: 6..36) | Qty (11mm right: 49) | Unit (11mm left: 51..62) | Rate (15mm right: 78) | Amount (21mm right: 99)
+  const colItemX = marginX;
+  const colItemWidth = 30;
+  const colQtyRightX = marginX + 43;
+  const colUnitX = marginX + 45;
+  const colUnitWidth = 11;
+  const colRateRightX = rightX - 21;
+  const colAmountRightX = rightX;
+
+  doc.line(marginX, y, rightX, y);
+  y += 3.8;
+  doc.setFont('DejaVuSans', 'bold');
+  doc.setFontSize(7.2);
+  doc.text('Item', colItemX, y);
+  doc.text('Qty', colQtyRightX, y, { align: 'right' });
+  doc.text('Unit', colUnitX, y);
+  doc.text('Rate', colRateRightX, y, { align: 'right' });
+  doc.text('Amount', colAmountRightX, y, { align: 'right' });
+  y += 2.5;
+  doc.line(marginX, y, rightX, y);
+  y += 4;
+
+  // Items
+  doc.setFontSize(7.2);
+  bill.items.forEach((item) => {
+    const cleanName = sanitizePdfText(item.product_name || 'Item');
+    const cleanUnit = sanitizePdfText(item.unit || 'Piece');
+
+    doc.setFont('DejaVuSans', 'normal');
+    const nameLines: string[] = doc.splitTextToSize(cleanName, colItemWidth);
+    const unitLines: string[] = doc.splitTextToSize(cleanUnit, colUnitWidth);
+
+    doc.text(nameLines, colItemX, y);
+    doc.text(formatPdfQuantity(Number(item.quantity)), colQtyRightX, y, { align: 'right' });
+    doc.text(unitLines[0] || cleanUnit, colUnitX, y);
+    doc.text(`₹${formatPdfNumber(Number(item.unit_price))}`, colRateRightX, y, { align: 'right' });
+    doc.setFont('DejaVuSans', 'bold');
+    doc.text(`₹${formatPdfNumber(Number(item.total_price))}`, colAmountRightX, y, { align: 'right' });
+    doc.setFont('DejaVuSans', 'normal');
+
+    const lineCount = Math.max(1, nameLines.length);
+    y += lineCount * 3.6 + 1.1;
+  });
+
+  // --- Totals Section ---
+  y += 1;
+  doc.line(marginX, y, rightX, y);
+  y += 4.8;
+
+  if (financials.hasAdjustment) {
+    doc.setFont('DejaVuSans', 'normal');
+    doc.setFontSize(8);
+    doc.text('Subtotal:', marginX, y);
+    doc.text(formatPdfCurrency(financials.subtotal), rightX, y, { align: 'right' });
+    y += 4.3;
+
+    doc.text('Discount / Round-off:', marginX, y);
+    doc.text(formatAdjustmentINR(financials.adjustment), rightX, y, { align: 'right' });
+    y += 4.8;
+  }
+
+  doc.setFont('DejaVuSans', 'bold');
+  doc.setFontSize(9.5);
+  doc.text(financials.hasAdjustment ? 'FINAL AMOUNT:' : 'TOTAL AMOUNT:', marginX, y);
+  doc.text(formatPdfCurrency(financials.finalAmount), rightX, y, { align: 'right' });
+  y += 5.2;
+
+  doc.setFont('DejaVuSans', 'normal');
+  doc.setFontSize(7.5);
+  doc.text(`Items Count: ${bill.items.length}`, marginX, y);
+  y += 4.2;
+
+  const notesText = sanitizePdfText(cleanDisplayNotes(bill.notes));
+  if (notesText) {
+    doc.setFont('DejaVuSans', 'italic');
+    doc.setFontSize(7.2);
+    const noteLines = doc.splitTextToSize(`Note: ${notesText}`, contentWidth);
+    doc.text(noteLines, marginX, y);
+    y += noteLines.length * 3.6 + 1;
+  }
+
+  // --- Footer ---
+  y += 1.5;
+  doc.line(marginX, y, rightX, y);
+  y += 4.5;
+
+  doc.setFont('DejaVuSans', 'normal');
+  doc.setFontSize(7.5);
+  const footerLines = doc.splitTextToSize(footerMessage, contentWidth);
+  doc.text(footerLines, pageWidth / 2, y, { align: 'center' });
+  y += footerLines.length * 3.7 + 0.5;
+
+  doc.setFontSize(6.8);
+  doc.text('Generated by Apex Ledger POS', pageWidth / 2, y, { align: 'center' });
+  y += 4;
+
+  return y;
+}
+
+/**
+ * Generates an accurately measured, cleanly aligned PDF receipt using jsPDF
+ * with embedded DejaVuSans Unicode TTF fonts supporting the Indian Rupee (₹) glyph.
+ */
+export function generateBillPDF(
+  bill: PersistedBillResult,
+  shopSettings?: ShopSettings | null
+): { doc: jsPDF; blob: Blob; file: File; fileName: string } {
+  const pageWidth = 105;
+
+  // Two-pass layout: measure exact content height first so multi-line items/notes never clip
+  const measureDoc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: [pageWidth, 400],
+  });
+  registerPdfFonts(measureDoc);
+  const requiredHeight = renderReceiptIntoDoc(measureDoc, bill, shopSettings);
+  const finalHeight = Math.max(135, Math.ceil(requiredHeight + 5));
 
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',
-    format: [80, totalHeight],
+    format: [pageWidth, finalHeight],
   });
-
-  const pageWidth = 80;
-  let y = 8;
-
-  // Header
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(13);
-  doc.text(shopName.toUpperCase(), pageWidth / 2, y, { align: 'center' });
-  y += 5;
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-  if (shopAddress) {
-    const addressLines = doc.splitTextToSize(shopAddress, 70);
-    doc.text(addressLines, pageWidth / 2, y, { align: 'center' });
-    y += addressLines.length * 3.5;
-  }
-  if (shopPhone) {
-    doc.text(`Ph: ${shopPhone}`, pageWidth / 2, y, { align: 'center' });
-    y += 3.5;
-  }
-  if (shopGstin) {
-    doc.setFont('helvetica', 'bold');
-    doc.text(`GSTIN: ${shopGstin}`, pageWidth / 2, y, { align: 'center' });
-    y += 4;
-  }
-
-  // Dashed separator
-  doc.setLineWidth(0.2);
-  doc.setLineDashPattern([1, 1], 0);
-  doc.line(5, y, 75, y);
-  y += 4;
-
-  // Meta Section
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-  doc.text('Invoice No:', 5, y);
-  doc.setFont('helvetica', 'bold');
-  doc.text(bill.bill_number, 75, y, { align: 'right' });
-  y += 4;
-
-  doc.setFont('helvetica', 'normal');
-  doc.text('Date & Time:', 5, y);
-  doc.text(`${formattedDate} ${formattedTime}`, 75, y, { align: 'right' });
-  y += 4;
-
-  doc.text('Customer:', 5, y);
-  doc.setFont('helvetica', 'bold');
-  doc.text(bill.customer ? bill.customer.name : 'Walk-in Customer', 75, y, { align: 'right' });
-  y += 4;
-
-  const waNum = bill.whatsapp_number || bill.customer?.phone || extractWhatsAppNumberFromNotes(bill.notes);
-  if (waNum) {
-    doc.setFont('helvetica', 'normal');
-    doc.text('Mobile / WA:', 5, y);
-    doc.text(waNum, 75, y, { align: 'right' });
-    y += 4;
-  }
-
-  doc.setFont('helvetica', 'normal');
-  doc.text('Payment Tender:', 5, y);
-  doc.setFont('helvetica', 'bold');
-  doc.text(formatPaymentModeUpper(bill.payment_mode), 75, y, { align: 'right' });
-  y += 5;
-
-  // Items Table Header
-  doc.line(5, y, 75, y);
-  y += 3.5;
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.5);
-  doc.text('Item', 5, y);
-  doc.text('Qty', 42, y, { align: 'center' });
-  doc.text('Rate', 56, y, { align: 'right' });
-  doc.text('Amount', 75, y, { align: 'right' });
-  y += 2.5;
-  doc.line(5, y, 75, y);
-  y += 4;
-
-  // Items
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.5);
-  bill.items.forEach((item) => {
-    // Truncate long item names
-    let name = item.product_name;
-    if (name.length > 20) name = name.slice(0, 19) + '…';
-
-    doc.text(name, 5, y);
-    doc.text(`${item.quantity} ${item.unit}`, 42, y, { align: 'center' });
-    doc.text(`₹${Number(item.unit_price).toFixed(2)}`, 56, y, { align: 'right' });
-    doc.text(`₹${Number(item.total_price).toFixed(2)}`, 75, y, { align: 'right' });
-    y += 4.5;
-  });
-
-  // Total Section
-  y += 1;
-  doc.line(5, y, 75, y);
-  y += 4.5;
-
-  if (financials.hasAdjustment) {
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8);
-    doc.text('Subtotal:', 5, y);
-    doc.text(`₹${financials.subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`, 75, y, {
-      align: 'right',
-    });
-    y += 4;
-
-    doc.text('Discount / Round-off:', 5, y);
-    doc.text(formatAdjustmentINR(financials.adjustment), 75, y, {
-      align: 'right',
-    });
-    y += 4.5;
-  }
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
-  doc.text(financials.hasAdjustment ? 'FINAL AMOUNT:' : 'TOTAL AMOUNT:', 5, y);
-  doc.text(`₹${financials.finalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`, 75, y, {
-    align: 'right',
-  });
-  y += 5;
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-  doc.text(`Items Count: ${bill.items.length}`, 5, y);
-  y += 4;
-
-  const notesText = cleanDisplayNotes(bill.notes);
-  if (notesText) {
-    doc.setFont('helvetica', 'italic');
-    doc.setFontSize(7);
-    doc.text(`Note: ${notesText}`, 5, y);
-    y += 4;
-  }
-
-  // Footer
-  y += 2;
-  doc.line(5, y, 75, y);
-  y += 4.5;
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-  doc.text(footerMessage, pageWidth / 2, y, { align: 'center' });
-  y += 3.5;
-  doc.setFontSize(6.5);
-  doc.text('Generated by Apex Ledger POS', pageWidth / 2, y, { align: 'center' });
+  registerPdfFonts(doc);
+  renderReceiptIntoDoc(doc, bill, shopSettings);
 
   const fileName = `Bill_${bill.bill_number.replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`;
   const blob = doc.output('blob');
