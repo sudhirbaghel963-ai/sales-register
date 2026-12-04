@@ -42,7 +42,7 @@ export async function runSalesPageExport(params: {
     let q = supabase
       .from('bills')
       .select(
-        `id, bill_number, bill_date, customer_id, total_amount, payment_mode, status, created_at,
+        `id, bill_number, bill_date, customer_id, subtotal_amount, adjustment_amount, total_amount, payment_mode, status, created_at,
          customer:customers(id, name, phone, address),
          created_by_profile:profiles!bills_created_by_fkey(full_name, username),
          bill_items(id, product_id, product_name, unit, quantity, unit_price, total_price, sort_order)`
@@ -391,7 +391,7 @@ export async function runBillsTransactionsPageExport(params: {
     let q = supabase
       .from('bills')
       .select(
-        `id, bill_number, bill_date, customer_id, total_amount, payment_mode, status, created_by, created_at,
+        `id, bill_number, bill_date, customer_id, subtotal_amount, adjustment_amount, total_amount, payment_mode, status, created_by, created_at,
          customer:customers(id, name, phone, address),
          created_by_profile:profiles!bills_created_by_fkey(full_name, username),
          bill_items(id, product_name, unit, quantity, unit_price, total_price, sort_order)`

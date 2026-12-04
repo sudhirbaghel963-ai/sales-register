@@ -582,7 +582,17 @@ export const SalesOperatorTodaySales: React.FC<SalesOperatorTodaySalesProps> = (
                     phone: selectedBillForPrint.customer.phone,
                   }
                 : null,
-              total_amount: selectedBillForPrint.total_amount,
+              subtotal_amount:
+                selectedBillForPrint.subtotal_amount !== null &&
+                selectedBillForPrint.subtotal_amount !== undefined
+                  ? Number(selectedBillForPrint.subtotal_amount)
+                  : undefined,
+              adjustment_amount:
+                selectedBillForPrint.adjustment_amount !== null &&
+                selectedBillForPrint.adjustment_amount !== undefined
+                  ? Number(selectedBillForPrint.adjustment_amount)
+                  : undefined,
+              total_amount: Number(selectedBillForPrint.total_amount),
               payment_mode: selectedBillForPrint.payment_mode,
               notes: selectedBillForPrint.notes,
               created_at: selectedBillForPrint.created_at,

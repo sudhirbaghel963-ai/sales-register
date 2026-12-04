@@ -6,6 +6,10 @@ import {
   cleanDisplayNotes,
 } from '../../utils/phoneNotesUtils';
 import { formatPaymentModeUpper } from '../../utils/paymentModeUtils';
+import {
+  formatAdjustmentINR,
+  resolveBillFinancials,
+} from '../../utils/billAdjustmentUtils';
 
 interface ThermalReceiptProps {
   bill: PersistedBillResult;
@@ -183,14 +187,36 @@ export const ThermalReceipt: React.FC<ThermalReceiptProps> = ({
             </table>
           </div>
 
-          {/* Grand Total */}
+          {/* Subtotal, Discount / Round-off (when adjusted), & Final Amount */}
           <div className="py-3 border-b border-dashed border-zinc-400 space-y-1">
-            <div className="flex justify-between text-sm font-bold pt-1">
-              <span>GRAND TOTAL:</span>
-              <span className="text-base font-extrabold font-sans">
-                ₹{bill.total_amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-              </span>
-            </div>
+            {(() => {
+              const { subtotal, adjustment, finalAmount, hasAdjustment } =
+                resolveBillFinancials(bill);
+              return (
+                <>
+                  {hasAdjustment && (
+                    <>
+                      <div className="flex justify-between text-[11px] text-zinc-700">
+                        <span>Subtotal:</span>
+                        <span>
+                          ₹{subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-[11px] text-zinc-700">
+                        <span>Discount / Round-off:</span>
+                        <span className="font-semibold">{formatAdjustmentINR(adjustment)}</span>
+                      </div>
+                    </>
+                  )}
+                  <div className="flex justify-between text-sm font-bold pt-1">
+                    <span>{hasAdjustment ? 'Final Amount:' : 'GRAND TOTAL:'}</span>
+                    <span className="text-base font-extrabold font-sans">
+                      ₹{finalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                </>
+              );
+            })()}
             <div className="flex justify-between text-[11px] text-zinc-600">
               <span>Items Total Count:</span>
               <span>{bill.items.length} item(s)</span>

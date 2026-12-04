@@ -298,8 +298,14 @@ export function buildSalesPageExportSpec(bills: any[], periodLabel: string): Str
       sortedItems.length > 0
         ? round2(sortedItems.reduce((sum, i) => sum + (Number(i.total_price) || 0), 0))
         : finalAmount;
-    const discount = round2(Math.max(0, computedSubtotal - finalAmount));
-    const subtotal = Math.max(computedSubtotal, finalAmount);
+    const subtotal =
+      b.subtotal_amount !== null && b.subtotal_amount !== undefined
+        ? round2(Number(b.subtotal_amount))
+        : computedSubtotal;
+    const discount =
+      b.adjustment_amount !== null && b.adjustment_amount !== undefined
+        ? round2(-Number(b.adjustment_amount))
+        : round2(subtotal - finalAmount);
 
     if (b.status === 'completed') {
       completedCount += 1;

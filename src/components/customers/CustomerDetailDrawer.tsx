@@ -74,6 +74,8 @@ export const CustomerDetailDrawer: React.FC<CustomerDetailDrawerProps> = ({
             bill_number,
             bill_date,
             customer_id,
+            subtotal_amount,
+            adjustment_amount,
             total_amount,
             payment_mode,
             status,

@@ -165,6 +165,8 @@ export interface PersistedBillResult {
   bill_number: string;
   bill_date: string;
   customer?: Customer | null;
+  subtotal_amount?: number;
+  adjustment_amount?: number;
   total_amount: number;
   payment_mode: PaymentMode;
   notes?: string | null;
@@ -228,6 +230,8 @@ export interface BillWithDetails {
   bill_number: string;
   bill_date: string;
   customer_id?: string | null;
+  subtotal_amount?: number;
+  adjustment_amount?: number;
   total_amount: number;
   payment_mode: PaymentMode;
   status: BillStatus;

@@ -22,6 +22,12 @@ import {
   parseInsufficientStockError,
   createIdempotencyKey,
 } from '../../utils/inventoryUtils';
+import {
+  computeBillAdjustment,
+  formatAdjustmentINR,
+  resolveBillFinancials,
+  roundCurrency,
+} from '../../utils/billAdjustmentUtils';
 import { StockOverrideModal } from '../billing/StockOverrideModal';
 
 interface EditBillModalProps {
@@ -81,6 +87,9 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
   const [paymentMode, setPaymentMode] = useState<PaymentMode>(bill.payment_mode);
   const [notes, setNotes] = useState(bill.notes || '');
   const [editReason, setEditReason] = useState('');
+  const canEditFinalAmount = !isSalesOperator;
+  const [isFinalAmountEdited, setIsFinalAmountEdited] = useState(false);
+  const [finalAmountInput, setFinalAmountInput] = useState('');
 
   // Line Items
   const [items, setItems] = useState<BillItemInput[]>([]);
@@ -133,6 +142,11 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
       setNotes(bill.notes || '');
       setEditReason('');
       setError(null);
+      const existingFinancials = resolveBillFinancials(bill);
+      setIsFinalAmountEdited(existingFinancials.hasAdjustment);
+      setFinalAmountInput(
+        existingFinancials.hasAdjustment ? String(existingFinancials.finalAmount) : ''
+      );
 
       if (bill.bill_items && bill.bill_items.length > 0) {
         setItems(
@@ -295,8 +309,21 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
     }
   };
 
-  // Calculate grand total
-  const grandTotal = items.reduce((acc, item) => acc + (item.total_price || 0), 0);
+  // Calculate subtotal, adjustment, and final amount
+  const subtotalAmount = roundCurrency(
+    items.reduce((acc, item) => acc + (item.total_price || 0), 0)
+  );
+  const parsedFinalInput =
+    finalAmountInput.trim() === '' ? Number.NaN : Number(finalAmountInput);
+  const effectiveFinalRaw =
+    canEditFinalAmount && isFinalAmountEdited ? parsedFinalInput : subtotalAmount;
+  const {
+    finalAmount: grandTotal,
+    adjustment: adjustmentAmount,
+  } = computeBillAdjustment(
+    subtotalAmount,
+    Number.isFinite(effectiveFinalRaw) ? effectiveFinalRaw : 0
+  );
 
   // Form submission via RPC
   const handleSubmitEdit = async (e: React.FormEvent) => {
@@ -346,8 +373,22 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
       }
     }
 
+    if (subtotalAmount <= 0) {
+      setError('Bill subtotal must be greater than zero.');
+      return;
+    }
+
+    if (
+      canEditFinalAmount &&
+      isFinalAmountEdited &&
+      (!Number.isFinite(parsedFinalInput) || parsedFinalInput <= 0)
+    ) {
+      setError('Final Bill Amount must be strictly greater than zero.');
+      return;
+    }
+
     if (grandTotal <= 0) {
-      setError('Grand total must be greater than zero.');
+      setError('Final Bill Amount must be strictly greater than zero.');
       return;
     }
 
@@ -386,6 +427,7 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
         p_allow_negative_override: allowNegativeOverride,
         p_override_reason: overrideReason || null,
         p_idempotency_key: editIdempotencyKeyRef.current,
+        p_new_final_amount: canEditFinalAmount && isFinalAmountEdited ? grandTotal : null,
       });
 
       if (rpcError) {
@@ -838,14 +880,82 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
               </table>
             </div>
 
-            {/* Grand Total Bar */}
-            <div className="flex justify-end p-2 bg-zinc-50 border border-border rounded-lg">
-              <div className="flex items-center gap-3">
-                <span className="text-xs font-semibold text-text-muted">Updated Total:</span>
-                <span className="text-base font-extrabold font-mono text-primary">
-                  ₹{grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+            {/* Subtotal, Adjustment & Editable Final Bill Amount Bar */}
+            <div className="p-3 bg-zinc-50 border border-border rounded-lg space-y-2">
+              <div className="flex items-center justify-between text-xs text-text-muted">
+                <span>Subtotal:</span>
+                <span className="font-mono font-semibold text-text-primary">
+                  ₹{subtotalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                 </span>
               </div>
+
+              {canEditFinalAmount ? (
+                <>
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-text-muted">Discount / Round-off Adjustment:</span>
+                    <span
+                      className={`font-mono font-bold ${
+                        adjustmentAmount < -0.005
+                          ? 'text-emerald-700'
+                          : adjustmentAmount > 0.005
+                          ? 'text-blue-700'
+                          : 'text-text-muted'
+                      }`}
+                    >
+                      {formatAdjustmentINR(adjustmentAmount)}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-dashed border-zinc-300">
+                    <div className="flex items-center gap-2">
+                      <label
+                        htmlFor="edit-final-bill-amount"
+                        className="text-xs font-bold text-text-primary"
+                      >
+                        Final Bill Amount (₹):
+                      </label>
+                      {isFinalAmountEdited && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsFinalAmountEdited(false);
+                            setFinalAmountInput('');
+                          }}
+                          className="text-[11px] font-semibold text-primary hover:underline"
+                        >
+                          Reset to Subtotal
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      id="edit-final-bill-amount"
+                      type="number"
+                      step="0.01"
+                      min="0.01"
+                      value={
+                        isFinalAmountEdited
+                          ? finalAmountInput
+                          : subtotalAmount > 0
+                          ? String(subtotalAmount)
+                          : ''
+                      }
+                      placeholder="0.00"
+                      onChange={(e) => {
+                        setIsFinalAmountEdited(true);
+                        setFinalAmountInput(e.target.value);
+                      }}
+                      className="w-40 px-2.5 py-1.5 text-right text-sm font-extrabold font-mono text-primary bg-white border border-border rounded-lg focus:ring-1 focus:ring-primary focus:border-primary"
+                    />
+                  </div>
+                </>
+              ) : (
+                <div className="flex items-center justify-between pt-1 border-t border-dashed border-zinc-300">
+                  <span className="text-xs font-semibold text-text-muted">Final Bill Amount:</span>
+                  <span className="text-base font-extrabold font-mono text-primary">
+                    ₹{grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
 

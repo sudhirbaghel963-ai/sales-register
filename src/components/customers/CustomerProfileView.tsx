@@ -70,6 +70,8 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
             bill_number,
             bill_date,
             customer_id,
+            subtotal_amount,
+            adjustment_amount,
             total_amount,
             payment_mode,
             status,

@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase';
 import { getShopSettings, subscribeCacheInvalidation } from '../../lib/appCache';
 import type { BillWithDetails, ShopSettings } from '../../types';
 import { formatPaymentModeLabel, formatPaymentModeUpper } from '../../utils/paymentModeUtils';
+import { formatAdjustmentINR } from '../../utils/billAdjustmentUtils';
 import { ExportExcelControl } from '../common/ExportExcelControl';
 
 const BillDetailModal = lazy(() =>
@@ -71,6 +72,8 @@ export const SalesRegister: React.FC<SalesRegisterProps> = ({ onNewBillClick, is
             bill_number,
             bill_date,
             customer_id,
+            subtotal_amount,
+            adjustment_amount,
             total_amount,
             payment_mode,
             status,
@@ -606,12 +609,23 @@ export const SalesRegister: React.FC<SalesRegisterProps> = ({ onNewBillClick, is
                         {/* Total Amount */}
                         <td className="py-3 px-3 text-right">
                           <span
-                            className={`font-mono font-bold text-sm ${
+                            className={`font-mono font-bold text-sm block ${
                               isCancelled ? 'line-through text-zinc-400' : 'text-text-primary'
                             }`}
                           >
                             {formatINR(Number(bill.total_amount))}
                           </span>
+                          {Math.abs(Number(bill.adjustment_amount || 0)) >= 0.01 && (
+                            <span
+                              className={`font-mono text-[10px] font-semibold block ${
+                                Number(bill.adjustment_amount) < 0
+                                  ? 'text-emerald-700'
+                                  : 'text-blue-700'
+                              }`}
+                            >
+                              Adj {formatAdjustmentINR(Number(bill.adjustment_amount))}
+                            </span>
+                          )}
                         </td>
 
                         {/* Status */}
@@ -883,6 +897,16 @@ export const SalesRegister: React.FC<SalesRegisterProps> = ({ onNewBillClick, is
                   }
                 : null,
               total_amount: Number(selectedBillForPrint.total_amount),
+              subtotal_amount:
+                selectedBillForPrint.subtotal_amount !== null &&
+                selectedBillForPrint.subtotal_amount !== undefined
+                  ? Number(selectedBillForPrint.subtotal_amount)
+                  : undefined,
+              adjustment_amount:
+                selectedBillForPrint.adjustment_amount !== null &&
+                selectedBillForPrint.adjustment_amount !== undefined
+                  ? Number(selectedBillForPrint.adjustment_amount)
+                  : undefined,
               payment_mode: selectedBillForPrint.payment_mode,
               notes: selectedBillForPrint.notes,
               created_at: selectedBillForPrint.created_at,

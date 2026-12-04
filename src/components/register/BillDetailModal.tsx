@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
 import type { BillWithDetails, BillAuditLog, ShopSettings } from '../../types';
 import { formatPaymentModeLabel } from '../../utils/paymentModeUtils';
+import { formatAdjustmentINR, resolveBillFinancials } from '../../utils/billAdjustmentUtils';
 
 const ThermalReceipt = lazy(() =>
   import('../billing/ThermalReceipt').then((m) => ({ default: m.ThermalReceipt }))
@@ -248,20 +249,38 @@ export const BillDetailModal: React.FC<BillDetailModalProps> = ({
             </div>
 
             {/* Financial Summary */}
-            <div className="flex flex-col items-end gap-1 pt-2 border-t border-border">
-              <div className="flex items-center justify-between w-full sm:w-64 text-xs text-text-muted">
-                <span>Items Subtotal:</span>
-                <span className="font-mono font-medium">
-                  ₹{Number(bill.total_amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                </span>
-              </div>
-              <div className="flex items-center justify-between w-full sm:w-64 text-sm font-bold text-text-primary pt-1 border-t border-dashed border-zinc-300">
-                <span>Grand Total:</span>
-                <span className="font-mono text-base font-extrabold text-primary">
-                  ₹{Number(bill.total_amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                </span>
-              </div>
-            </div>
+            {(() => {
+              const { subtotal, adjustment, finalAmount, hasAdjustment } =
+                resolveBillFinancials(bill);
+              return (
+                <div className="flex flex-col items-end gap-1 pt-2 border-t border-border">
+                  <div className="flex items-center justify-between w-full sm:w-72 text-xs text-text-muted">
+                    <span>Items Subtotal:</span>
+                    <span className="font-mono font-medium">
+                      ₹{subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                  {hasAdjustment && (
+                    <div className="flex items-center justify-between w-full sm:w-72 text-xs">
+                      <span className="text-text-muted">Discount / Round-off Adjustment:</span>
+                      <span
+                        className={`font-mono font-bold ${
+                          adjustment < 0 ? 'text-emerald-700' : 'text-blue-700'
+                        }`}
+                      >
+                        {formatAdjustmentINR(adjustment)}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between w-full sm:w-72 text-sm font-bold text-text-primary pt-1 border-t border-dashed border-zinc-300">
+                    <span>{hasAdjustment ? 'Final Bill Amount:' : 'Grand Total:'}</span>
+                    <span className="font-mono text-base font-extrabold text-primary">
+                      ₹{finalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Audit Logs Trail */}
             {auditLogs.length > 0 && (

@@ -8,6 +8,7 @@ import {
   formatWhatsAppMessage,
 } from './phoneNotesUtils';
 import { formatPaymentModeUpper } from './paymentModeUtils';
+import { formatAdjustmentINR, resolveBillFinancials } from './billAdjustmentUtils';
 
 export {
   validateIndianPhone,
@@ -41,7 +42,8 @@ export function generateBillPDF(
   });
 
   // Calculate dynamic page height for 80mm thermal/receipt format
-  const baseHeight = 120;
+  const financials = resolveBillFinancials(bill);
+  const baseHeight = financials.hasAdjustment ? 128 : 120;
   const itemsHeight = bill.items.length * 8;
   const totalHeight = Math.max(140, baseHeight + itemsHeight);
 
@@ -148,10 +150,26 @@ export function generateBillPDF(
   doc.line(5, y, 75, y);
   y += 4.5;
 
+  if (financials.hasAdjustment) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.text('Subtotal:', 5, y);
+    doc.text(`₹${financials.subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`, 75, y, {
+      align: 'right',
+    });
+    y += 4;
+
+    doc.text('Discount / Round-off:', 5, y);
+    doc.text(formatAdjustmentINR(financials.adjustment), 75, y, {
+      align: 'right',
+    });
+    y += 4.5;
+  }
+
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10);
-  doc.text('TOTAL AMOUNT:', 5, y);
-  doc.text(`₹${bill.total_amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`, 75, y, {
+  doc.text(financials.hasAdjustment ? 'FINAL AMOUNT:' : 'TOTAL AMOUNT:', 5, y);
+  doc.text(`₹${financials.finalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`, 75, y, {
     align: 'right',
   });
   y += 5;

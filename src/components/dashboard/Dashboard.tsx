@@ -47,6 +47,8 @@ const BILL_SELECT = `
   bill_number,
   bill_date,
   customer_id,
+  subtotal_amount,
+  adjustment_amount,
   total_amount,
   payment_mode,
   status,
@@ -398,6 +400,14 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNewBillClick, isActive =
                 address: rawBill.customer.address,
               }
             : null,
+          subtotal_amount:
+            rawBill.subtotal_amount !== null && rawBill.subtotal_amount !== undefined
+              ? Number(rawBill.subtotal_amount)
+              : undefined,
+          adjustment_amount:
+            rawBill.adjustment_amount !== null && rawBill.adjustment_amount !== undefined
+              ? Number(rawBill.adjustment_amount)
+              : undefined,
           total_amount: Number(rawBill.total_amount),
           payment_mode: rawBill.payment_mode,
           notes: rawBill.notes,

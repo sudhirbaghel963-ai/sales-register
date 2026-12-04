@@ -1,5 +1,6 @@
 import type { PersistedBillResult, ShopSettings } from '../types';
 import { formatPaymentModeUpper } from './paymentModeUtils';
+import { formatAdjustmentINR, resolveBillFinancials } from './billAdjustmentUtils';
 
 /**
  * Validates and normalizes a 10-digit Indian mobile number.
@@ -91,7 +92,12 @@ export function formatWhatsAppMessage(
   const shopName = shopSettings?.shop_name || 'Apex Trading Co.';
   const shopPhone = shopSettings?.phone || '';
   const customerName = bill.customer?.name || 'Customer';
-  const totalAmount = bill.total_amount.toLocaleString('en-IN', {
+  const financials = resolveBillFinancials(bill);
+  const subtotalText = financials.subtotal.toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  const totalAmount = financials.finalAmount.toLocaleString('en-IN', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
@@ -128,7 +134,11 @@ export function formatWhatsAppMessage(
     `🛍️ *Purchased Items (${bill.items.length}):*\n` +
     `${itemsList}\n` +
     `━━━━━━━━━━━━━━━━━━━━\n` +
-    `💰 *GRAND TOTAL: ₹${totalAmount}*\n` +
+    (financials.hasAdjustment
+      ? `🧾 *Subtotal:* ₹${subtotalText}\n` +
+        `🏷️ *Discount / Round-off:* ${formatAdjustmentINR(financials.adjustment)}\n`
+      : '') +
+    `💰 *${financials.hasAdjustment ? 'FINAL AMOUNT' : 'GRAND TOTAL'}: ₹${totalAmount}*\n` +
     (notesText ? `📝 *Note:* ${notesText}\n` : '') +
     `\nThank you for choosing ${shopName}! 🙏`
   );
