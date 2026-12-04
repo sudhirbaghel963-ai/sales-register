@@ -14,8 +14,15 @@ import type {
   Product,
   PaymentMode,
   BillItemInput,
+  InsufficientStockItem,
 } from '../../types';
 import { SUPPORTED_UNITS } from '../../types';
+import {
+  formatStockQty,
+  parseInsufficientStockError,
+  createIdempotencyKey,
+} from '../../utils/inventoryUtils';
+import { StockOverrideModal } from '../billing/StockOverrideModal';
 
 interface EditBillModalProps {
   bill: BillWithDetails;
@@ -80,6 +87,11 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [stockOverridePrompt, setStockOverridePrompt] = useState<{
+    warningMessage: string;
+    shortageItems: InsufficientStockItem[];
+  } | null>(null);
+  const editIdempotencyKeyRef = React.useRef<string | null>(null);
 
   // Maximum allowed date is today in IST
   const todayIST = new Intl.DateTimeFormat('en-CA', {
@@ -228,13 +240,21 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
       prev.map((item) => {
         if (item.id !== itemId) return item;
         const qty = Number(item.quantity) || 1;
-        const price = Number(item.unit_price) || 0;
+        const hasSavedSellingPrice =
+          prod.selling_price !== null &&
+          prod.selling_price !== undefined &&
+          Number(prod.selling_price) > 0;
+        const nextPrice = hasSavedSellingPrice
+          ? Number(prod.selling_price)
+          : item.unit_price;
+        const price = Number(nextPrice) || 0;
         return {
           ...item,
           product_id: prod.id,
           product_name: prod.name,
           unit: prod.default_unit || 'Piece',
           quantity: qty,
+          unit_price: nextPrice,
           total_price: Number((qty * price).toFixed(2)),
         };
       })
@@ -331,8 +351,21 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
       return;
     }
 
+    await executeEditBill(false);
+  };
+
+  const executeEditBill = async (
+    allowNegativeOverride = false,
+    overrideReason?: string
+  ) => {
+    const trimmedReason = editReason.trim();
+    if (!editIdempotencyKeyRef.current) {
+      editIdempotencyKeyRef.current = createIdempotencyKey('edit');
+    }
+
     try {
       setIsSubmitting(true);
+      setError(null);
 
       const payloadItems = items.map((itm) => ({
         product_id: itm.product_id || null,
@@ -350,41 +383,35 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
         p_new_notes: notes.trim() || null,
         p_new_items: payloadItems,
         p_edit_reason: trimmedReason,
+        p_allow_negative_override: allowNegativeOverride,
+        p_override_reason: overrideReason || null,
+        p_idempotency_key: editIdempotencyKeyRef.current,
       });
 
       if (rpcError) {
+        const insufficient = parseInsufficientStockError(rpcError.message);
+        if (insufficient) {
+          if (isSalesOperator) {
+            const cleanBase = insufficient.warningMessage.replace(
+              /\s*Continue with authorized override\?$/,
+              ''
+            );
+            setError(
+              `${cleanBase} Sales Operators cannot override insufficient stock.`
+            );
+          } else {
+            setStockOverridePrompt({
+              warningMessage: insufficient.warningMessage,
+              shortageItems: insufficient.items,
+            });
+          }
+          return;
+        }
         throw new Error(rpcError.message || 'Failed to update bill.');
       }
 
-      // Auto-save any new products to the products library (Admin/Partner only; Sales Operator relies on rpc_edit_bill server-side auto-save)
-      if (!isSalesOperator) {
-        try {
-          const currentProductsList = products.length > 0 ? [...products] : await getProductsCatalog();
-          const existingNames = new Set(currentProductsList.map((p) => p.name.trim().toLowerCase()));
-          const toInsert: { name: string; default_unit: string; is_active: boolean }[] = [];
-
-          for (const item of items) {
-            const cleanName = item.product_name.trim();
-            if (!cleanName) continue;
-            const lower = cleanName.toLowerCase();
-            if (!existingNames.has(lower)) {
-              existingNames.add(lower);
-              toInsert.push({
-                name: cleanName,
-                default_unit: item.unit.trim() || 'Piece',
-                is_active: true,
-              });
-            }
-          }
-
-          if (toInsert.length > 0) {
-            await supabase.from('products').insert(toInsert);
-          }
-        } catch (prodSaveErr) {
-          console.warn('Auto-save products library notice:', prodSaveErr);
-        }
-      }
-
+      editIdempotencyKeyRef.current = null;
+      setStockOverridePrompt(null);
       emitCacheInvalidation('bill_mutated');
       onSuccess();
       onClose();
@@ -710,9 +737,24 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
                                         {highlightMatch(suggestion.name, item.product_name)}
                                       </span>
                                     </div>
-                                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-zinc-100 text-zinc-600 border border-zinc-200 shrink-0">
-                                      {suggestion.default_unit || 'Piece'}
-                                    </span>
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                      {suggestion.selling_price !== null &&
+                                        suggestion.selling_price !== undefined &&
+                                        Number(suggestion.selling_price) > 0 && (
+                                          <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-primary-subtle text-primary border border-primary/20">
+                                            ₹{Number(suggestion.selling_price).toLocaleString('en-IN')}
+                                          </span>
+                                        )}
+                                      <span
+                                        className={`text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded border ${
+                                          Number(suggestion.available_stock ?? 0) <= 0
+                                            ? 'bg-red-50 text-red-700 border-red-200'
+                                            : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                        }`}
+                                      >
+                                        {formatStockQty(suggestion.available_stock ?? 0)} {suggestion.default_unit || 'Piece'}
+                                      </span>
+                                    </div>
                                   </div>
                                 );
                               })}
@@ -941,6 +983,23 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
             </form>
           </div>
         </div>
+      )}
+      {/* Authorized Insufficient-Stock Override Modal (Admin & Partner Only) */}
+      {!isSalesOperator && stockOverridePrompt && (
+        <StockOverrideModal
+          isOpen={true}
+          warningMessage={stockOverridePrompt.warningMessage}
+          shortageItems={stockOverridePrompt.shortageItems}
+          isSubmitting={isSubmitting}
+          confirmLabel="Authorize Override & Save Changes"
+          onCancel={() => {
+            editIdempotencyKeyRef.current = null;
+            setStockOverridePrompt(null);
+          }}
+          onConfirmOverride={(overrideReason) => {
+            executeEditBill(true, overrideReason);
+          }}
+        />
       )}
     </div>
   );

@@ -220,27 +220,59 @@ async function runPageExcelExportTests() {
     'Debt Collections export marks reversed vouchers and excludes them from active total'
   );
 
-  // 6. PRODUCTS PAGE
+  // 6. PRODUCTS PAGE (Sales Summary + Inventory & Pricing Columns)
   const prodSpec = buildProductsPageExportSpec({
     catalogProducts: [
-      { id: 'p1', name: 'Copper Cable', default_unit: 'Coil' },
-      { id: 'p2', name: 'LED Bulb', default_unit: 'Piece' },
+      {
+        id: 'p1',
+        name: 'Copper Cable',
+        default_unit: 'Coil',
+        available_stock: 15,
+        min_stock_alert: 5,
+        purchase_price: 20,
+        selling_price: 30,
+        total_added: 50,
+        total_sold: 35,
+        stock_value: 300,
+      },
+      {
+        id: 'p2',
+        name: 'LED Bulb',
+        default_unit: 'Piece',
+        available_stock: 0,
+        min_stock_alert: 5,
+        purchase_price: 50,
+        selling_price: 80,
+        total_added: 10,
+        total_sold: 10,
+        stock_value: 0,
+      },
     ],
     completedBillItems: [
       { bill_id: 'b1', product_id: 'p1', product_name: 'Copper Cable', quantity: 2, total_price: 1200 },
       { bill_id: 'b2', product_id: 'p1', product_name: 'Copper Cable', quantity: 3, total_price: 1800 },
     ],
     searchQuery: 'copper',
+    statusFilter: 'in_stock',
     periodLabel: 'This Month',
   });
   assert(
-    prodSpec.headers.length === 4 &&
+    prodSpec.headers.length === 13 &&
       prodSpec.rows.length === 1 &&
       prodSpec.rows[0][0] === 'Copper Cable' &&
       prodSpec.rows[0][1] === 5 &&
       prodSpec.rows[0][2] === 3000 &&
-      prodSpec.rows[0][3] === 2,
-    'Products export aggregates quantities, value, distinct bill counts & respects search'
+      prodSpec.rows[0][3] === 2 &&
+      prodSpec.rows[0][4] === 'Coil' &&
+      prodSpec.rows[0][5] === 15 &&
+      prodSpec.rows[0][6] === 50 &&
+      prodSpec.rows[0][7] === 35 &&
+      prodSpec.rows[0][8] === 20 &&
+      prodSpec.rows[0][9] === 30 &&
+      prodSpec.rows[0][10] === 300 &&
+      prodSpec.rows[0][11] === 5 &&
+      prodSpec.rows[0][12] === 'In Stock',
+    'Products export aggregates quantities, value, distinct bill counts, inventory & pricing columns & respects filters'
   );
 
   // 7. BILLS & TRANSACTIONS PAGE + Empty Dataset + Large 2,500-row Pagination & XLSX XML Verification

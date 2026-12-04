@@ -4,10 +4,12 @@ export type UserRole = 'admin' | 'partner' | 'sales_operator';
 
 export const SUPPORTED_UNITS = [
   'Piece',
+  'Kg',
+  'Gram',
+  'Litre',
   'Meter',
   'Box',
   'Roll',
-  'Kg',
   'Coil',
   'Set',
   'Packet',
@@ -78,9 +80,64 @@ export interface Product {
   name: string;
   default_unit: string;
   barcode?: string | null;
+  available_stock?: number;
+  min_stock_alert?: number;
+  purchase_price?: number | null;
+  selling_price?: number | null;
+  total_added?: number;
+  total_sold?: number;
+  stock_value?: number | null;
   is_active?: boolean;
   created_at?: string;
   updated_at?: string;
+}
+
+export type StockStatus = 'in_stock' | 'low_stock' | 'out_of_stock' | 'negative_stock';
+
+export type InventoryMovementType =
+  | 'stock_in'
+  | 'sale'
+  | 'sale_edit'
+  | 'sale_cancellation'
+  | 'manual_adjustment';
+
+export interface InventoryMovement {
+  id: string;
+  product_id: string;
+  movement_type: InventoryMovementType;
+  quantity_added: number;
+  quantity_deducted: number;
+  previous_stock: number;
+  new_stock: number;
+  unit: string;
+  purchase_price?: number | null;
+  supplier_name?: string | null;
+  movement_date: string;
+  bill_id?: string | null;
+  bill_number?: string | null;
+  performed_by: string;
+  reason_notes?: string | null;
+  is_override: boolean;
+  override_reason?: string | null;
+  created_at: string;
+  product?: {
+    id: string;
+    name: string;
+    default_unit: string;
+  } | null;
+  performed_by_profile?: {
+    full_name: string;
+    username: string;
+  } | null;
+}
+
+export interface InsufficientStockItem {
+  product_id?: string | null;
+  product_name: string;
+  unit: string;
+  available: number;
+  requested: number;
+  shortage: number;
 }
 
 export interface BillItemInput {

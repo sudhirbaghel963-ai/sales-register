@@ -332,18 +332,13 @@ export async function runProductsPageExport(params: {
   customStart?: string;
   customEnd?: string;
   searchQuery?: string;
+  statusFilter?: string;
 }): Promise<ExportResult> {
   const range = validateExportDateRange(params.preset, params.customStart, params.customEnd);
   if (!range.ok) throw new Error(range.error);
 
-  const [catalogProducts, completedBills] = await Promise.all([
-    fetchAllPaginated<any>((from, to) =>
-      supabase
-        .from('products')
-        .select('id, name, default_unit')
-        .order('name', { ascending: true })
-        .range(from, to)
-    ),
+  const [catalogRes, completedBills] = await Promise.all([
+    supabase.rpc('rpc_inventory_get_products_with_stats'),
     fetchAllPaginated<any>((from, to) => {
       let q = supabase
         .from('bills')
@@ -356,6 +351,9 @@ export async function runProductsPageExport(params: {
     }),
   ]);
 
+  if (catalogRes.error) throw catalogRes.error;
+  const catalogProducts = (catalogRes.data as any[]) || [];
+
   const completedBillItems = completedBills.flatMap((b: any) =>
     Array.isArray(b.bill_items) ? b.bill_items : []
   );
@@ -364,10 +362,11 @@ export async function runProductsPageExport(params: {
     catalogProducts,
     completedBillItems,
     searchQuery: params.searchQuery,
+    statusFilter: params.statusFilter,
     periodLabel: range.displayLabel,
   });
 
-  const filename = buildDateScopedFilename('Products_Sales_Summary', range.slug);
+  const filename = buildDateScopedFilename('Products_Inventory_Summary', range.slug);
   exportStructuredSpecToFile(spec, filename);
 
   return { rowCount: spec.rows.length, filename, periodLabel: range.displayLabel };

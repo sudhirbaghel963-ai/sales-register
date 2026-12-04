@@ -1,0 +1,145 @@
+import type { InsufficientStockItem, InventoryMovementType, Product, StockStatus } from '../types';
+
+export function formatStockQty(qty: number | string | null | undefined): string {
+  const num = Number(qty ?? 0);
+  if (!Number.isFinite(num)) return '0';
+  const rounded = Math.round(num * 1000) / 1000;
+  return rounded.toLocaleString('en-IN', { maximumFractionDigits: 3 });
+}
+
+export function getProductStockStatus(
+  product: Pick<Product, 'available_stock' | 'min_stock_alert'>
+): StockStatus {
+  const available = Number(product.available_stock ?? 0);
+  const minAlert = Number(product.min_stock_alert ?? 0);
+
+  if (available < 0) return 'negative_stock';
+  if (available === 0) return 'out_of_stock';
+  if (minAlert > 0 && available <= minAlert) return 'low_stock';
+  return 'in_stock';
+}
+
+export function getStockStatusMeta(status: StockStatus): {
+  label: string;
+  badgeClass: string;
+  dotClass: string;
+} {
+  switch (status) {
+    case 'negative_stock':
+      return {
+        label: 'Negative Stock',
+        badgeClass: 'bg-red-100 text-red-800 border border-red-300',
+        dotClass: 'bg-red-600',
+      };
+    case 'out_of_stock':
+      return {
+        label: 'Out of Stock',
+        badgeClass: 'bg-orange-100 text-orange-800 border border-orange-300',
+        dotClass: 'bg-orange-600',
+      };
+    case 'low_stock':
+      return {
+        label: 'Low Stock',
+        badgeClass: 'bg-amber-100 text-amber-900 border border-amber-300',
+        dotClass: 'bg-amber-600',
+      };
+    case 'in_stock':
+    default:
+      return {
+        label: 'In Stock',
+        badgeClass: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
+        dotClass: 'bg-emerald-600',
+      };
+  }
+}
+
+export function getMovementTypeMeta(type: InventoryMovementType): {
+  label: string;
+  badgeClass: string;
+} {
+  switch (type) {
+    case 'stock_in':
+      return {
+        label: 'Stock In',
+        badgeClass: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
+      };
+    case 'sale':
+      return {
+        label: 'Sale',
+        badgeClass: 'bg-blue-50 text-blue-800 border border-blue-200',
+      };
+    case 'sale_edit':
+      return {
+        label: 'Sale Edit',
+        badgeClass: 'bg-indigo-50 text-indigo-800 border border-indigo-200',
+      };
+    case 'sale_cancellation':
+      return {
+        label: 'Sale Cancellation',
+        badgeClass: 'bg-amber-50 text-amber-900 border border-amber-200',
+      };
+    case 'manual_adjustment':
+      return {
+        label: 'Manual Adjustment',
+        badgeClass: 'bg-purple-50 text-purple-800 border border-purple-200',
+      };
+  }
+}
+
+export function parseInsufficientStockError(errorMessage: string | undefined | null): {
+  isInsufficientStock: boolean;
+  items: InsufficientStockItem[];
+  warningMessage: string;
+} | null {
+  if (!errorMessage || !errorMessage.includes('INSUFFICIENT_STOCK:')) {
+    return null;
+  }
+
+  let parsedItems: InsufficientStockItem[] = [];
+  const detailsIdx = errorMessage.indexOf('|DETAILS=');
+  if (detailsIdx !== -1) {
+    const jsonPart = errorMessage.slice(detailsIdx + '|DETAILS='.length).trim();
+    try {
+      const raw = JSON.parse(jsonPart);
+      if (Array.isArray(raw)) {
+        parsedItems = raw.map((r: any) => ({
+          product_id: r.product_id || null,
+          product_name: String(r.product_name || ''),
+          unit: String(r.unit || 'Piece'),
+          available: Number(r.available ?? 0),
+          requested: Number(r.requested ?? 0),
+          shortage: Number(r.shortage ?? 0),
+        }));
+      }
+    } catch {
+      // Fallback to plain message
+    }
+  }
+
+  let warningMessage = '';
+  if (parsedItems.length === 1) {
+    const item = parsedItems[0];
+    warningMessage = `Insufficient stock. Only ${formatStockQty(item.available)} ${item.unit} are available, but ${formatStockQty(item.requested)} ${item.unit} are requested. Continue with authorized override?`;
+  } else if (parsedItems.length > 1) {
+    warningMessage = `Insufficient stock for ${parsedItems.length} products in this bill. Continue with authorized override?`;
+  } else {
+    const cleanText = errorMessage
+      .replace(/^.*INSUFFICIENT_STOCK:/, '')
+      .replace(/\|DETAILS=.*$/, '')
+      .trim();
+    warningMessage = `${cleanText} Continue with authorized override?`;
+  }
+
+  return {
+    isInsufficientStock: true,
+    items: parsedItems,
+    warningMessage,
+  };
+}
+
+export function createIdempotencyKey(prefix = 'inv'): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${prefix}_${crypto.randomUUID()}`;
+  }
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
+}

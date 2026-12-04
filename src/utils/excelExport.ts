@@ -1,5 +1,6 @@
 import * as XLSX from 'xlsx';
 import { formatPaymentModeLabel, formatPaymentModeUpper } from './paymentModeUtils';
+import { getProductStockStatus, getStockStatusMeta } from './inventoryUtils';
 
 /**
  * Sanitizes cell values to prevent CSV / Spreadsheet formula injection.
@@ -664,7 +665,18 @@ export function buildDebtCollectionsExportSpec(
  * 5. PRODUCTS PAGE Export Spec
  */
 export function buildProductsPageExportSpec(params: {
-  catalogProducts: Array<{ id: string; name: string; default_unit?: string }>;
+  catalogProducts: Array<{
+    id: string;
+    name: string;
+    default_unit?: string;
+    available_stock?: number;
+    min_stock_alert?: number;
+    purchase_price?: number | null;
+    selling_price?: number | null;
+    total_added?: number;
+    total_sold?: number;
+    stock_value?: number | null;
+  }>;
   completedBillItems: Array<{
     bill_id: string;
     product_id?: string | null;
@@ -673,27 +685,75 @@ export function buildProductsPageExportSpec(params: {
     total_price: number;
   }>;
   searchQuery?: string;
+  statusFilter?: string;
   periodLabel: string;
 }): StructuredSheetSpec {
-  const { catalogProducts, completedBillItems, searchQuery = '', periodLabel } = params;
+  const {
+    catalogProducts,
+    completedBillItems,
+    searchQuery = '',
+    statusFilter = 'all',
+    periodLabel,
+  } = params;
 
   const aggMap = new Map<
     string,
-    { name: string; qty: number; value: number; billIds: Set<string>; unit?: string }
+    {
+      name: string;
+      qty: number;
+      value: number;
+      billIds: Set<string>;
+      unit?: string;
+      availableStock: number;
+      minStockAlert: number;
+      totalAdded: number;
+      totalSold: number;
+      purchasePrice: number | null;
+      sellingPrice: number | null;
+      stockValue: number | null;
+      statusCode: ReturnType<typeof getProductStockStatus>;
+      statusLabel: string;
+    }
   >();
 
-  // Seed catalog items first so catalog names are canonical
+  // Seed catalog items first so catalog names, pricing & stock stats are canonical
   const catalogById = new Map<string, string>();
   for (const p of catalogProducts) {
     const key = p.name.trim().toLowerCase();
     catalogById.set(p.id, key);
     if (!aggMap.has(key)) {
+      const avail = Number(p.available_stock ?? 0);
+      const minAlert = Number(p.min_stock_alert ?? 0);
+      const purPrice =
+        p.purchase_price !== null && p.purchase_price !== undefined
+          ? Number(p.purchase_price)
+          : null;
+      const sellPrice =
+        p.selling_price !== null && p.selling_price !== undefined
+          ? Number(p.selling_price)
+          : null;
+      const stVal =
+        p.stock_value !== null && p.stock_value !== undefined
+          ? Number(p.stock_value)
+          : purPrice !== null
+          ? round2(avail * purPrice)
+          : null;
+      const stCode = getProductStockStatus({ available_stock: avail, min_stock_alert: minAlert });
       aggMap.set(key, {
         name: p.name.trim(),
         qty: 0,
         value: 0,
         billIds: new Set(),
-        unit: p.default_unit,
+        unit: p.default_unit || 'Piece',
+        availableStock: avail,
+        minStockAlert: minAlert,
+        totalAdded: Number(p.total_added ?? 0),
+        totalSold: Number(p.total_sold ?? 0),
+        purchasePrice: purPrice,
+        sellingPrice: sellPrice,
+        stockValue: stVal,
+        statusCode: stCode,
+        statusLabel: getStockStatusMeta(stCode).label,
       });
     }
   }
@@ -708,6 +768,16 @@ export function buildProductsPageExportSpec(params: {
         qty: 0,
         value: 0,
         billIds: new Set(),
+        unit: 'Piece',
+        availableStock: 0,
+        minStockAlert: 0,
+        totalAdded: 0,
+        totalSold: 0,
+        purchasePrice: null,
+        sellingPrice: null,
+        stockValue: null,
+        statusCode: 'out_of_stock',
+        statusLabel: 'Out of Stock',
       };
       aggMap.set(normKey, cur);
     }
@@ -718,6 +788,9 @@ export function buildProductsPageExportSpec(params: {
 
   const q = searchQuery.trim().toLowerCase();
   const list = Array.from(aggMap.values()).filter((p) => {
+    if (statusFilter && statusFilter !== 'all' && p.statusCode !== statusFilter) {
+      return false;
+    }
     if (!q) return true;
     return (
       p.name.toLowerCase().includes(q) ||
@@ -730,13 +803,37 @@ export function buildProductsPageExportSpec(params: {
   let totalQty = 0;
   let totalValue = 0;
   let totalBillRefs = 0;
+  let totalAvailStock = 0;
+  let totalAddedSum = 0;
+  let totalNetSoldSum = 0;
+  let totalStockValuation = 0;
 
   const rows = list.map((p) => {
     const billCount = p.billIds.size;
     totalQty = round2(totalQty + p.qty);
     totalValue = round2(totalValue + p.value);
     totalBillRefs += billCount;
-    return [p.name, p.qty, p.value, billCount];
+    totalAvailStock = round2(totalAvailStock + p.availableStock);
+    totalAddedSum = round2(totalAddedSum + p.totalAdded);
+    totalNetSoldSum = round2(totalNetSoldSum + p.totalSold);
+    if (p.stockValue !== null) {
+      totalStockValuation = round2(totalStockValuation + p.stockValue);
+    }
+    return [
+      p.name,
+      p.qty,
+      p.value,
+      billCount,
+      p.unit || 'Piece',
+      p.availableStock,
+      p.totalAdded,
+      p.totalSold,
+      p.purchasePrice ?? '',
+      p.sellingPrice ?? '',
+      p.stockValue ?? '',
+      p.minStockAlert,
+      p.statusLabel,
+    ];
   });
 
   const headers = [
@@ -744,21 +841,58 @@ export function buildProductsPageExportSpec(params: {
     'Total Quantity Sold',
     'Total Sales Value (₹)',
     'Number of Bills',
+    'Unit',
+    'Available Stock',
+    'Total Stock Added',
+    'Net Inventory Sold',
+    'Purchase Price (₹)',
+    'Selling Price (₹)',
+    'Stock Value (₹)',
+    'Min Stock Level',
+    'Stock Status',
   ];
 
   const summaryRows: (string | number)[][] = [
-    [`SUMMARY (${periodLabel} • ${list.length} products)`, totalQty, totalValue, totalBillRefs],
+    [
+      `SUMMARY (${periodLabel} • ${list.length} products)`,
+      totalQty,
+      totalValue,
+      totalBillRefs,
+      '',
+      totalAvailStock,
+      totalAddedSum,
+      totalNetSoldSum,
+      '',
+      '',
+      totalStockValuation,
+      '',
+      '',
+    ],
   ];
 
   return {
     sheetName: 'Products Summary',
     headers,
     rows,
-    quantityCols: [1],
-    currencyCols: [2],
+    quantityCols: [1, 5, 6, 7, 11],
+    currencyCols: [2, 8, 9, 10],
     integerCols: [3],
     summaryRows,
-    minWidths: { 0: 30, 1: 20, 2: 22, 3: 16 },
+    minWidths: {
+      0: 30,
+      1: 18,
+      2: 20,
+      3: 15,
+      4: 12,
+      5: 16,
+      6: 17,
+      7: 17,
+      8: 18,
+      9: 18,
+      10: 18,
+      11: 15,
+      12: 16,
+    },
   };
 }
 

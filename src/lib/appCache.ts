@@ -1,12 +1,13 @@
 import { supabase } from './supabase';
 import type { Customer, Product, ShopSettings } from '../types';
 
-export type CacheScope = 'bills' | 'ledger' | 'customers' | 'products' | 'settings' | 'all';
+export type CacheScope = 'bills' | 'ledger' | 'customers' | 'products' | 'inventory' | 'settings' | 'all';
 export type CacheInvalidationReason =
   | 'bill_mutated'
   | 'collection_mutated'
   | 'customer_mutated'
   | 'product_mutated'
+  | 'inventory_mutated'
   | 'settings_mutated'
   | 'auth_changed';
 
@@ -73,6 +74,7 @@ export function emitCacheInvalidation(reason: CacheInvalidationReason): void {
       scopes.add('ledger');
       scopes.add('customers');
       scopes.add('products');
+      scopes.add('inventory');
       break;
     case 'collection_mutated':
       customersBalCache = null;
@@ -86,8 +88,10 @@ export function emitCacheInvalidation(reason: CacheInvalidationReason): void {
       scopes.add('customers');
       break;
     case 'product_mutated':
+    case 'inventory_mutated':
       productsCache = null;
       scopes.add('products');
+      scopes.add('inventory');
       break;
     case 'settings_mutated':
       settingsCache = null;
@@ -158,11 +162,17 @@ export async function getProductsCatalog(forceRefresh = false): Promise<Product[
     try {
       const { data, error } = await supabase
         .from('products')
-        .select('id, name, default_unit, barcode, is_active, created_at, updated_at')
+        .select('id, name, default_unit, barcode, available_stock, min_stock_alert, purchase_price, selling_price, is_active, created_at, updated_at')
         .order('name');
 
       if (error) throw error;
-      const result = (data as Product[]) || [];
+      const result: Product[] = (data || []).map((p: any) => ({
+        ...p,
+        available_stock: Number(p.available_stock ?? 0),
+        min_stock_alert: Number(p.min_stock_alert ?? 0),
+        purchase_price: p.purchase_price !== null && p.purchase_price !== undefined ? Number(p.purchase_price) : null,
+        selling_price: p.selling_price !== null && p.selling_price !== undefined ? Number(p.selling_price) : null,
+      }));
       productsCache = { data: result, timestamp: Date.now() };
       return result;
     } finally {
@@ -235,7 +245,8 @@ export async function getPosCustomersLookup(query = '', limit = 50): Promise<Cus
 }
 
 /**
- * Minimal POS Product Lookup via scoped RPC (id, name, default_unit only).
+ * Minimal POS Product Lookup via scoped RPC (id, name, default_unit, available_stock, selling_price).
+ * Strictly omits purchase_price, supplier info, min_stock_alert, and movement history.
  */
 export async function getPosProductsLookup(query = '', limit = 100): Promise<Product[]> {
   const { data, error } = await supabase.rpc('rpc_pos_lookup_products', {
@@ -244,10 +255,58 @@ export async function getPosProductsLookup(query = '', limit = 100): Promise<Pro
   });
 
   if (error) throw error;
-  return ((data as Array<{ id: string; name: string; default_unit: string }>) || []).map((p) => ({
+  return (
+    (data as Array<{
+      id: string;
+      name: string;
+      default_unit: string;
+      available_stock?: number;
+      selling_price?: number | null;
+    }>) || []
+  ).map((p) => ({
     id: p.id,
     name: p.name,
     default_unit: p.default_unit || 'Piece',
+    available_stock: Number(p.available_stock ?? 0),
+    selling_price:
+      p.selling_price !== null && p.selling_price !== undefined
+        ? Number(p.selling_price)
+        : null,
+  }));
+}
+
+/**
+ * Authoritative Inventory & Pricing Dashboard loader (Admin & Partner only).
+ * Computes total_added, net total_sold, available_stock, and stock_value via RPC.
+ */
+export async function getProductsWithInventoryStats(): Promise<Product[]> {
+  const { data, error } = await supabase.rpc('rpc_inventory_get_products_with_stats');
+  if (error) throw error;
+
+  return ((data as any[]) || []).map((p) => ({
+    id: p.id,
+    name: p.name,
+    default_unit: p.default_unit || 'Piece',
+    barcode: p.barcode ?? null,
+    available_stock: Number(p.available_stock ?? 0),
+    min_stock_alert: Number(p.min_stock_alert ?? 0),
+    purchase_price:
+      p.purchase_price !== null && p.purchase_price !== undefined
+        ? Number(p.purchase_price)
+        : null,
+    selling_price:
+      p.selling_price !== null && p.selling_price !== undefined
+        ? Number(p.selling_price)
+        : null,
+    total_added: Number(p.total_added ?? 0),
+    total_sold: Number(p.total_sold ?? 0),
+    stock_value:
+      p.stock_value !== null && p.stock_value !== undefined
+        ? Number(p.stock_value)
+        : null,
+    is_active: Boolean(p.is_active),
+    created_at: p.created_at,
+    updated_at: p.updated_at,
   }));
 }
 

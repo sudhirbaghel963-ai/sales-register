@@ -125,6 +125,17 @@ export const CancelBillModal: React.FC<CancelBillModalProps> = ({
             </div>
           )}
 
+          {/* Inventory Stock Restoration Notice */}
+          <div className="p-3 bg-blue-50 border border-blue-200 text-blue-800 text-xs rounded-lg flex items-start gap-2">
+            <span className="material-symbols-outlined text-[18px] shrink-0 text-blue-600">inventory_2</span>
+            <div>
+              <p className="font-semibold">Automatic Inventory Restoration</p>
+              <p className="text-[11px] mt-0.5 text-blue-700">
+                All sold item quantities on this bill will be restored back to product stock and recorded in Inventory Movement History.
+              </p>
+            </div>
+          </div>
+
           {/* Reason Input */}
           <div className="space-y-1">
             <label className="block text-xs font-semibold text-text-primary">

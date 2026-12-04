@@ -11,8 +11,22 @@ import {
   subscribeCacheInvalidation,
 } from '../../lib/appCache';
 import { SUPPORTED_UNITS } from '../../types';
-import type { Customer, Product, BillItemInput, PaymentMode, PersistedBillResult, ShopSettings } from '../../types';
+import type {
+  Customer,
+  Product,
+  BillItemInput,
+  PaymentMode,
+  PersistedBillResult,
+  ShopSettings,
+  InsufficientStockItem,
+} from '../../types';
 import { validateIndianPhone, encodeBillNotes } from '../../utils/phoneNotesUtils';
+import {
+  formatStockQty,
+  parseInsufficientStockError,
+  createIdempotencyKey,
+} from '../../utils/inventoryUtils';
+import { StockOverrideModal } from './StockOverrideModal';
 
 const ThermalReceipt = lazy(() =>
   import('./ThermalReceipt').then((m) => ({ default: m.ThermalReceipt }))
@@ -108,9 +122,14 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
     },
   ]);
 
-  // --- Saved Receipt State ---
+  // --- Saved Receipt & Stock Override State ---
   const [savedBill, setSavedBill] = useState<PersistedBillResult | null>(null);
   const [shopSettings, setShopSettings] = useState<ShopSettings | null>(null);
+  const [stockOverridePrompt, setStockOverridePrompt] = useState<{
+    warningMessage: string;
+    shortageItems: InsufficientStockItem[];
+  } | null>(null);
+  const submitIdempotencyKeyRef = useRef<string | null>(null);
 
   const isActiveRef = useRef(isActive);
   isActiveRef.current = isActive;
@@ -323,16 +342,25 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
   };
 
   const handleSelectProductSuggestion = (itemId: string, product: Product) => {
+    submitIdempotencyKeyRef.current = null;
     setItems((prev) =>
       prev.map((i) => {
         if (i.id === itemId) {
           const q = Number(i.quantity) || 1;
-          const p = Number(i.unit_price) || 0;
+          const hasSavedSellingPrice =
+            product.selling_price !== null &&
+            product.selling_price !== undefined &&
+            Number(product.selling_price) > 0;
+          const nextPrice = hasSavedSellingPrice
+            ? Number(product.selling_price)
+            : i.unit_price;
+          const p = Number(nextPrice) || 0;
           return {
             ...i,
             product_id: product.id,
             product_name: product.name,
             unit: product.default_unit || i.unit || 'Piece',
+            unit_price: nextPrice,
             total_price: Math.round(q * p * 100) / 100,
           };
         }
@@ -461,17 +489,22 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
     }
 
     // Optional WhatsApp Number Validation
-    let cleanWA: string | null = null;
     if (whatsappNumber.trim()) {
       const waValidation = validateIndianPhone(whatsappNumber.trim());
       if (!waValidation.isValid) {
         setErrorMessage(`Validation Error: ${waValidation.error} (Or leave WhatsApp field blank).`);
         return;
       }
-      cleanWA = waValidation.cleanPhone;
     }
 
     // 2. Prepare RPC Payload
+    await executeCreateBill(false);
+  };
+
+  const executeCreateBill = async (
+    allowNegativeOverride = false,
+    overrideReason?: string
+  ) => {
     const rpcItemsPayload = items.map((item) => ({
       product_id: item.product_id || null,
       product_name: item.product_name.trim(),
@@ -480,36 +513,55 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
       unit_price: Number(item.unit_price),
     }));
 
+    let cleanWA: string | null = null;
+    if (whatsappNumber.trim()) {
+      const waValidation = validateIndianPhone(whatsappNumber.trim());
+      if (waValidation.isValid) {
+        cleanWA = waValidation.cleanPhone;
+      }
+    }
+
+    if (!submitIdempotencyKeyRef.current) {
+      submitIdempotencyKeyRef.current = createIdempotencyKey('bill');
+    }
+
     setIsSubmitting(true);
+    setErrorMessage('');
     try {
       const notesPayload = encodeBillNotes(notes, cleanWA);
 
-      // Execute the approved atomic stored procedure
+      // Execute the approved atomic stored procedure (handles bill, stock deduction, & auto-save atomically)
       const { data: newBillId, error: rpcError } = await supabase.rpc('rpc_create_bill', {
         p_bill_date: billDate,
         p_customer_id: selectedCustomer?.id || null,
         p_payment_mode: paymentMode,
         p_notes: notesPayload,
         p_items: rpcItemsPayload,
+        p_allow_negative_override: allowNegativeOverride,
+        p_override_reason: overrideReason || null,
+        p_idempotency_key: submitIdempotencyKeyRef.current,
       });
 
-      if (rpcError) throw rpcError;
-
-      // Batch check & insert new products + optional customer phone update + receipt fetch in parallel
-      const existingNames = new Set(products.map((p) => p.name.trim().toLowerCase()));
-      const newProductsPayload: { name: string; default_unit: string; is_active: boolean }[] = [];
-      for (const item of items) {
-        const cleanName = item.product_name.trim();
-        if (!cleanName) continue;
-        const lower = cleanName.toLowerCase();
-        if (!existingNames.has(lower)) {
-          existingNames.add(lower);
-          newProductsPayload.push({
-            name: cleanName,
-            default_unit: item.unit.trim() || 'Piece',
-            is_active: true,
-          });
+      if (rpcError) {
+        const insufficient = parseInsufficientStockError(rpcError.message);
+        if (insufficient) {
+          if (isSalesOperator) {
+            const cleanBase = insufficient.warningMessage.replace(
+              /\s*Continue with authorized override\?$/,
+              ''
+            );
+            setErrorMessage(
+              `${cleanBase} Sales Operators cannot override insufficient stock.`
+            );
+          } else {
+            setStockOverridePrompt({
+              warningMessage: insufficient.warningMessage,
+              shortageItems: insufficient.items,
+            });
+          }
+          return;
         }
+        throw rpcError;
       }
 
       const phonePromise =
@@ -523,31 +575,20 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
               })
           : Promise.resolve();
 
-      const productInsertPromise =
-        !isSalesOperator && newProductsPayload.length > 0
-          ? supabase
-              .from('products')
-              .insert(newProductsPayload)
-              .select('id, name, default_unit, barcode, is_active, created_at, updated_at')
-              .then(({ data: insertedProds, error }) => {
-                if (!error && insertedProds && insertedProds.length > 0) {
-                  setProducts((prev) => [...prev, ...(insertedProds as Product[])]);
-                }
-              })
-          : Promise.resolve();
-
       const billFetchPromise = supabase
         .from('bills')
         .select('id, bill_number, bill_date, total_amount, payment_mode, notes, created_at, bill_items(product_name, unit, quantity, unit_price, total_price)')
         .eq('id', newBillId)
         .single();
 
-      const [, , { data: billRecord, error: fetchErr }] = await Promise.all([
+      const [, { data: billRecord, error: fetchErr }] = await Promise.all([
         phonePromise,
-        productInsertPromise,
         billFetchPromise,
       ]);
 
+      submitIdempotencyKeyRef.current = null;
+      setStockOverridePrompt(null);
+      loadProducts(true);
       emitCacheInvalidation('bill_mutated');
 
       if (fetchErr || !billRecord) {
@@ -585,6 +626,8 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
   };
 
   const handleResetForNextBill = () => {
+    submitIdempotencyKeyRef.current = null;
+    setStockOverridePrompt(null);
     setSavedBill(null);
     setSelectedCustomer(null);
     setWhatsappNumber('');
@@ -689,7 +732,23 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
     return matches.slice(0, 10);
   }, [customers, customerSearch]);
 
-  const renderProductDescriptionInput = (item: BillItemInput, inputClassName: string) => (
+  const findMatchedProduct = (item: BillItemInput): Product | undefined => {
+    if (item.product_id) {
+      const byId = products.find((p) => p.id === item.product_id);
+      if (byId) return byId;
+    }
+    const clean = item.product_name.trim().toLowerCase();
+    if (!clean) return undefined;
+    return products.find((p) => p.name.trim().toLowerCase() === clean);
+  };
+
+  const renderProductDescriptionInput = (item: BillItemInput, inputClassName: string) => {
+    const matchedProduct = findMatchedProduct(item);
+    const reqQty = Number(item.quantity) || 0;
+    const availStock = Number(matchedProduct?.available_stock ?? 0);
+    const hasShortage = Boolean(matchedProduct) && reqQty > availStock;
+
+    return (
     <div className="relative w-full product-suggestion-container">
       <input
         type="text"
@@ -741,6 +800,29 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
         className={inputClassName}
       />
 
+      {matchedProduct && (
+        <div className="mt-1 flex items-center gap-2 flex-wrap text-[10px]">
+          <span
+            className={`font-mono font-semibold px-1.5 py-0.5 rounded border ${
+              availStock <= 0
+                ? 'bg-red-50 text-red-700 border-red-200'
+                : hasShortage
+                ? 'bg-amber-50 text-amber-800 border-amber-200'
+                : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+            }`}
+          >
+            Available: {formatStockQty(availStock)} {matchedProduct.default_unit || 'Piece'}
+          </span>
+          {hasShortage && (
+            <span className="font-semibold text-amber-800">
+              {isSalesOperator
+                ? `Short by ${formatStockQty(reqQty - availStock)} (Override disabled)`
+                : `Short by ${formatStockQty(reqQty - availStock)} (Override needed)`}
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Flipkart-Style Smart Product Suggestions Dropdown */}
       {activeProductRowId === item.id && item.product_name.trim().length > 0 && (() => {
         const query = item.product_name.trim().toLowerCase();
@@ -754,6 +836,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
           >
             {matches.slice(0, 10).map((suggestion, sIdx) => {
               const isHighlighted = highlightedSuggestionIndex === sIdx;
+              const stockQty = Number(suggestion.available_stock ?? 0);
               return (
                 <div
                   key={suggestion.id}
@@ -777,9 +860,26 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
                       {highlightMatch(suggestion.name, item.product_name)}
                     </span>
                   </div>
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-zinc-100 text-zinc-600 border border-zinc-200 shrink-0">
-                    {suggestion.default_unit || 'Piece'}
-                  </span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {suggestion.selling_price !== null &&
+                      suggestion.selling_price !== undefined &&
+                      Number(suggestion.selling_price) > 0 && (
+                        <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-primary-subtle text-primary border border-primary/20">
+                          ₹{Number(suggestion.selling_price).toLocaleString('en-IN')}
+                        </span>
+                      )}
+                    <span
+                      className={`text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded border ${
+                        stockQty < 0
+                          ? 'bg-red-100 text-red-800 border-red-200'
+                          : stockQty === 0
+                          ? 'bg-orange-50 text-orange-700 border-orange-200'
+                          : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      }`}
+                    >
+                      {formatStockQty(stockQty)} {suggestion.default_unit || 'Piece'}
+                    </span>
+                  </div>
                 </div>
               );
             })}
@@ -787,7 +887,8 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
         );
       })()}
     </div>
-  );
+    );
+  };
 
   return (
     <div className="space-y-4 max-w-6xl mx-auto select-none">
@@ -1663,6 +1764,24 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
           )}
         </button>
       </div>
+
+      {/* Authorized Insufficient-Stock Override Modal (Admin & Partner Only) */}
+      {!isSalesOperator && stockOverridePrompt && (
+        <StockOverrideModal
+          isOpen={true}
+          warningMessage={stockOverridePrompt.warningMessage}
+          shortageItems={stockOverridePrompt.shortageItems}
+          isSubmitting={isSubmitting}
+          confirmLabel="Authorize Override & Complete Sale"
+          onCancel={() => {
+            submitIdempotencyKeyRef.current = null;
+            setStockOverridePrompt(null);
+          }}
+          onConfirmOverride={(overrideReason) => {
+            executeCreateBill(true, overrideReason);
+          }}
+        />
+      )}
 
       {/* 80mm Thermal Receipt Modal (Lazy Loaded) */}
       {savedBill && (
