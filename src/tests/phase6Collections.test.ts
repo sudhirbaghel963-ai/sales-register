@@ -333,7 +333,7 @@ async function runPhase6Tests() {
 
     // 13. Receipt displays correct information (voucher identifier, customer, shop settings)
     const { data: shopInfo } = await supabase.from('shop_settings').select('*').limit(1).maybeSingle();
-    const effectiveShopName = shopInfo?.shop_name || 'Apex Trading Co.';
+    const effectiveShopName = shopInfo?.shop_name || 'Vinomangal Electricals';
     const voucherId = `REC-${collectionId1.slice(0, 8).toUpperCase()}`;
     assert(
       Boolean(effectiveShopName) && Boolean(testCust.name) && Boolean(voucherId),

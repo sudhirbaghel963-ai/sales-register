@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { UserManagementModal } from '../auth/UserManagementModal';
+import { DEFAULT_BUSINESS_NAME } from '../../types';
 
 interface SidebarProps {
   currentTab: string;
@@ -31,12 +32,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onTabChange }) => 
           <div className="flex items-center gap-2.5">
             <img
               src="/logo.png"
-              alt="Apex Trading Co."
+              alt={DEFAULT_BUSINESS_NAME}
               className="w-8 h-8 rounded-lg object-cover shadow-sm border border-border"
             />
             <div>
               <span className="font-headline font-semibold text-text-primary text-sm leading-tight block">
-                Apex Trading Co.
+                {DEFAULT_BUSINESS_NAME}
               </span>
               <span className="text-xs text-text-muted flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-success"></span>

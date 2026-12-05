@@ -171,6 +171,24 @@ function runPdfLayoutTests() {
     'sw.js uses Network-First for HTML navigations so deployed fixes load immediately'
   );
 
+  // Verify default fallback branding across receipts & UI when shopSettings is omitted
+  const { doc: defaultShopDoc, blob: defaultShopBlob } = generateBillPDF(billScreenshotMatch, null);
+  assert(
+    defaultShopBlob.size > 5000 && defaultShopDoc.internal.pageSize.getHeight() >= 120,
+    'Default shop fallback PDF builds cleanly with Vinomangal Electricals branding'
+  );
+  const thermalCode = fs.readFileSync(path.join(root, 'src/components/billing/ThermalReceipt.tsx'), 'utf-8');
+  const loginCode = fs.readFileSync(path.join(root, 'src/components/auth/LoginScreen.tsx'), 'utf-8');
+  const legacyBrand = ['Apex', 'Trading Co.'].join(' ');
+  assert(
+    shareCode.includes('DEFAULT_BUSINESS_NAME') &&
+      thermalCode.includes('DEFAULT_BUSINESS_NAME') &&
+      loginCode.includes('DEFAULT_BUSINESS_NAME') &&
+      !thermalCode.includes(legacyBrand) &&
+      !shareCode.includes(legacyBrand),
+    'Receipts and Login screen use Vinomangal Electricals default constant without legacy brand strings'
+  );
+
   console.log(`=== PDF RECEIPT LAYOUT TESTS: ${passed} Passed, ${failed} Failed ===`);
   if (failed > 0) process.exitCode = 1;
 }

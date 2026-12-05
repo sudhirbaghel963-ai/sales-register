@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sales-register-shell-v2-perf-ai-v3';
+const CACHE_NAME = 'sales-register-shell-v2-perf-ai-v4';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

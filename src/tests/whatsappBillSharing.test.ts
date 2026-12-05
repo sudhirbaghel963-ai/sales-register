@@ -93,14 +93,14 @@ async function runWhatsAppSharingSuite() {
 
   const mockShop: ShopSettings = {
     id: 1,
-    shop_name: 'Apex Trading Co.',
+    shop_name: 'Vinomangal Electricals',
     phone: '+91 98765 43210',
     printer_paper_width: 80,
   };
 
   const waMessage = formatWhatsAppMessage(mockBill, mockShop);
   assert(waMessage.includes('BILL INVOICE: INV-2026-9999'), 'Message contains invoice number');
-  assert(waMessage.includes('Apex Trading Co.'), 'Message contains shop name');
+  assert(waMessage.includes('Vinomangal Electricals'), 'Message contains shop name');
   assert(waMessage.includes('Ramesh Patel'), 'Message contains customer name');
   assert(waMessage.includes('GRAND TOTAL: ₹1,450.00'), 'Message contains formatted grand total');
   assert(waMessage.includes('LED Bulb 9W') && waMessage.includes('Copper Wire 1.5mm'), 'Message contains itemized lines');

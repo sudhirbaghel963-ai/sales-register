@@ -261,7 +261,7 @@ async function runPhase7Tests() {
     assert(
       !loadSetErr,
       'Test 11: Shop settings record loads successfully from database',
-      `Store: "${initialSettings?.shop_name || 'Apex Trading Co.'}"`
+      `Store: "${initialSettings?.shop_name || 'Vinomangal Electricals'}"`
     );
 
     // 12. Shop information saves correctly

@@ -20,8 +20,14 @@ async function runIconVerification() {
   assert(fs.existsSync(manifestPath), 'manifest.json exists');
 
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
-  assert(manifest.name === 'Sales Register & Digital Ledger', 'Manifest preserves localized app name');
-  assert(manifest.short_name === 'Sales Register', 'Manifest preserves short name');
+  assert(
+    manifest.name === 'Vinomangal Electricals — Sales Register & Digital Ledger',
+    'Manifest uses updated Vinomangal Electricals app name'
+  );
+  assert(
+    manifest.short_name === 'Vinomangal Electricals',
+    'Manifest uses updated Vinomangal Electricals short name'
+  );
   assert(manifest.theme_color === '#2563EB', 'Manifest preserves theme color (#2563EB)');
   assert(manifest.background_color === '#F8FAFC', 'Manifest preserves background color (#F8FAFC)');
   assert(manifest.display === 'standalone', 'Manifest preserves display: standalone');

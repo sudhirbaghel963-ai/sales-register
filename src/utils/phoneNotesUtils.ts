@@ -1,4 +1,5 @@
 import type { PersistedBillResult, ShopSettings } from '../types';
+import { DEFAULT_BUSINESS_NAME } from '../types';
 import { formatPaymentModeUpper } from './paymentModeUtils';
 import { formatAdjustmentINR, resolveBillFinancials } from './billAdjustmentUtils';
 
@@ -89,7 +90,7 @@ export function formatWhatsAppMessage(
   bill: PersistedBillResult,
   shopSettings?: ShopSettings | null
 ): string {
-  const shopName = shopSettings?.shop_name || 'Apex Trading Co.';
+  const shopName = shopSettings?.shop_name?.trim() || DEFAULT_BUSINESS_NAME;
   const shopPhone = shopSettings?.phone || '';
   const customerName = bill.customer?.name || 'Customer';
   const financials = resolveBillFinancials(bill);

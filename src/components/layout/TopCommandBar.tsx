@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { UserManagementModal } from '../auth/UserManagementModal';
+import { DEFAULT_BUSINESS_NAME } from '../../types';
 
 interface TopCommandBarProps {
   onNewBillClick: () => void;
@@ -19,12 +20,12 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({ onNewBillClick }) 
           <div className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-polaris-nav-hover transition cursor-pointer">
             <img
               src="/logo.png"
-              alt="Apex Trading Co."
+              alt={DEFAULT_BUSINESS_NAME}
               className="w-6 h-6 rounded object-cover shadow-sm border border-polaris-nav-border"
             />
             <div className="hidden sm:block text-left">
               <div className="text-xs font-semibold tracking-tight leading-tight flex items-center gap-1">
-                Apex Trading Co.
+                {DEFAULT_BUSINESS_NAME}
                 <span className="material-symbols-outlined text-[14px] text-zinc-400">unfold_more</span>
               </div>
               <div className="text-[10px] text-zinc-400 leading-none">Sales &amp; Ledger</div>

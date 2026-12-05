@@ -1,5 +1,7 @@
-import React, { useState, lazy, Suspense } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { getShopSettings, subscribeCacheInvalidation } from '../../lib/appCache';
+import { DEFAULT_BUSINESS_NAME } from '../../types';
 
 const UserManagementModal = lazy(() =>
   import('../auth/UserManagementModal').then((m) => ({ default: m.UserManagementModal }))
@@ -13,6 +15,33 @@ export const CalmTopBar: React.FC<CalmTopBarProps> = React.memo(({ onNewBillClic
   const { profile, isAdmin, isSalesOperator, signOut } = useAuth();
   const [isUserModalOpen, setIsUserModalOpen] = useState(false);
   const [searchVal, setSearchVal] = useState('');
+  const [businessName, setBusinessName] = useState<string>(DEFAULT_BUSINESS_NAME);
+
+  useEffect(() => {
+    let active = true;
+    const loadBrand = (force = false) => {
+      getShopSettings(force)
+        .then((settings) => {
+          if (!active) return;
+          const resolved = settings?.shop_name?.trim() || DEFAULT_BUSINESS_NAME;
+          setBusinessName(resolved);
+          document.title = `${resolved} — Sales Register & Digital Ledger`;
+        })
+        .catch(() => {});
+    };
+
+    loadBrand(false);
+    const unsub = subscribeCacheInvalidation((scopes) => {
+      if (scopes.has('settings') || scopes.has('all')) {
+        loadBrand(true);
+      }
+    });
+
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, []);
 
   return (
     <>
@@ -29,7 +58,7 @@ export const CalmTopBar: React.FC<CalmTopBarProps> = React.memo(({ onNewBillClic
           />
           <div className="min-w-0">
             <div className="text-xs font-semibold text-cm-text leading-tight flex items-center gap-1.5 truncate">
-              <span className="truncate">Apex Trading Co.</span>
+              <span className="truncate">{businessName}</span>
               <span className="w-1.5 h-1.5 rounded-full bg-cm-badge-paid-text shrink-0" title="Online Live Sync Active"></span>
               {isSalesOperator && (
                 <span className="hidden xs:inline-block text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-800 border border-amber-200 uppercase tracking-wider shrink-0">

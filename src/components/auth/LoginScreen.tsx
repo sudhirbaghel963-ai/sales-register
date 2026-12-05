@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { DEFAULT_BUSINESS_NAME } from '../../types';
 
 export const LoginScreen: React.FC = () => {
   const { signIn } = useAuth();
@@ -33,11 +34,11 @@ export const LoginScreen: React.FC = () => {
         <div className="text-center space-y-1">
           <img
             src="/logo.png"
-            alt="Apex Trading Co. Logo"
+            alt={`${DEFAULT_BUSINESS_NAME} Logo`}
             className="w-14 h-14 rounded-2xl object-cover mx-auto shadow-md border border-cm-border mb-2"
           />
           <h1 className="text-base font-bold tracking-tight text-cm-text">
-            Apex Trading Co.
+            {DEFAULT_BUSINESS_NAME}
           </h1>
           <p className="text-xs text-cm-text-muted">
             Sales Register &amp; Digital Ledger

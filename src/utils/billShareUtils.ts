@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf';
 import type { PersistedBillResult, ShopSettings } from '../types';
+import { DEFAULT_BUSINESS_NAME } from '../types';
 import {
   validateIndianPhone,
   encodeBillNotes,
@@ -74,7 +75,7 @@ function renderReceiptIntoDoc(
   const contentWidth = rightX - marginX;
   const financials = resolveBillFinancials(bill);
 
-  const shopName = sanitizePdfText(shopSettings?.shop_name || 'Apex Trading Co.');
+  const shopName = sanitizePdfText(shopSettings?.shop_name?.trim() || DEFAULT_BUSINESS_NAME);
   const shopAddress = sanitizePdfText(shopSettings?.address || '123 Market Road, Commercial Complex');
   const shopPhone = sanitizePdfText(shopSettings?.phone || '+91 98765 43210');
   const shopGstin = sanitizePdfText(shopSettings?.gstin || '');

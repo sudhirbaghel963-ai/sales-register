@@ -2,6 +2,8 @@ export type PaymentMode = 'cash' | 'upi' | 'card' | 'cheque' | 'bank_transfer' |
 export type BillStatus = 'completed' | 'cancelled';
 export type UserRole = 'admin' | 'partner' | 'sales_operator';
 
+export const DEFAULT_BUSINESS_NAME = 'Vinomangal Electricals';
+
 export const SUPPORTED_UNITS = [
   'Piece',
   'Kg',

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import type { PersistedBillResult, ShopSettings } from '../../types';
+import { DEFAULT_BUSINESS_NAME } from '../../types';
 import {
   validateIndianPhone,
   extractWhatsAppNumberFromNotes,
@@ -76,7 +77,7 @@ export const ThermalReceipt: React.FC<ThermalReceiptProps> = ({
     }
   };
 
-  const shopName = shopSettings?.shop_name || 'Apex Trading Co.';
+  const shopName = (shopSettings?.shop_name?.trim() || DEFAULT_BUSINESS_NAME).toUpperCase();
   const shopAddress = shopSettings?.address || '123 Market Road, Commercial Complex';
   const shopPhone = shopSettings?.phone || '+91 98765 43210';
   const shopGstin = shopSettings?.gstin;

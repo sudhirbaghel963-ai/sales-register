@@ -1,7 +1,7 @@
 {
-  "name": "Sales Register & Digital Ledger",
-  "short_name": "Sales Register",
-  "description": "Fast POS billing, Sales Register, Credit Accounts and Digital Ledger management system.",
+  "name": "Vinomangal Electricals — Sales Register & Digital Ledger",
+  "short_name": "Vinomangal Electricals",
+  "description": "Vinomangal Electricals POS billing, Sales Register, Credit Accounts and Digital Ledger management system.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

@@ -1,5 +1,6 @@
 import React from 'react';
 import type { PersistedCollectionResult, ShopSettings } from '../../types';
+import { DEFAULT_BUSINESS_NAME } from '../../types';
 import { formatPaymentModeUpper } from '../../utils/paymentModeUtils';
 
 interface CollectionReceiptModalProps {
@@ -21,7 +22,7 @@ export const CollectionReceiptModal: React.FC<CollectionReceiptModalProps> = ({
     window.print();
   };
 
-  const shopName = shopSettings?.shop_name || 'Apex Trading Co.';
+  const shopName = (shopSettings?.shop_name?.trim() || DEFAULT_BUSINESS_NAME).toUpperCase();
   const shopAddress = shopSettings?.address || '123 Market Road, Commercial Complex';
   const shopPhone = shopSettings?.phone || '+91 98765 43210';
   const shopGstin = shopSettings?.gstin;

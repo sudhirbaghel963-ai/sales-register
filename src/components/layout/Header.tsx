@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { UserManagementModal } from '../auth/UserManagementModal';
+import { DEFAULT_BUSINESS_NAME } from '../../types';
 
 interface HeaderProps {
   onNewBillClick: () => void;
@@ -55,12 +56,12 @@ export const Header: React.FC<HeaderProps> = ({ onNewBillClick }) => {
         <div className="flex items-center gap-2">
           <img
             src="/logo.png"
-            alt="Apex Trading Co."
+            alt={DEFAULT_BUSINESS_NAME}
             className="w-7 h-7 rounded-lg object-cover shadow-sm border border-border"
           />
           <div>
             <span className="font-semibold text-text-primary text-xs leading-none block">
-              Apex Trading Co.
+              {DEFAULT_BUSINESS_NAME}
             </span>
             <span className="text-[10px] text-text-muted flex items-center gap-1 mt-0.5">
               <span className="w-1.5 h-1.5 rounded-full bg-success"></span>

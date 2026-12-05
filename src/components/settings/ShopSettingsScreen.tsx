@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
 import { getShopSettings, emitCacheInvalidation } from '../../lib/appCache';
+import { DEFAULT_BUSINESS_NAME } from '../../types';
 
 export const ShopSettingsScreen: React.FC = () => {
   const [loading, setLoading] = useState(true);
@@ -35,7 +36,7 @@ export const ShopSettingsScreen: React.FC = () => {
         setPrinterPaperWidth(data.printer_paper_width || 80);
       } else {
         // Defaults if table is empty
-        setShopName('Apex Trading Co.');
+        setShopName(DEFAULT_BUSINESS_NAME);
         setPhone('9876543210');
         setAddress('123 Market Road, Commercial Complex');
         setReceiptFooterMessage('Thank you for your business!');
@@ -231,7 +232,7 @@ export const ShopSettingsScreen: React.FC = () => {
                     required
                     value={shopName}
                     onChange={(e) => setShopName(e.target.value)}
-                    placeholder="e.g. Apex Trading Co."
+                    placeholder={`e.g. ${DEFAULT_BUSINESS_NAME}`}
                     className={`w-full px-3 py-2 text-xs border rounded-lg bg-light-background focus:bg-white focus:ring-1 transition ${
                       fieldErrors.shopName
                         ? 'border-red-300 focus:ring-red-400 focus:border-red-400'

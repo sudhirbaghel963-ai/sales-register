@@ -7,12 +7,13 @@ import { getShopSettings, subscribeCacheInvalidation } from '../../lib/appCache'
 import { getTodayIST } from '../../utils/dateRangeUtils';
 import { formatPaymentModeUpper } from '../../utils/paymentModeUtils';
 import { ExportExcelControl } from '../common/ExportExcelControl';
-import type {
-  Bill,
-  KPIStats,
-  PaymentBreakdown,
-  ShopSettings,
-  PersistedBillResult,
+import {
+  DEFAULT_BUSINESS_NAME,
+  type Bill,
+  type KPIStats,
+  type PaymentBreakdown,
+  type ShopSettings,
+  type PersistedBillResult,
 } from '../../types';
 
 const ThermalReceipt = lazy(() =>
@@ -444,7 +445,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNewBillClick, isActive =
             )}
           </div>
           <p className="text-[11px] sm:text-xs text-cm-text-muted">
-            Daily register, cash drawer reconciliation &amp; customer credit ledger tracking
+            <span className="font-semibold text-cm-text">
+              {shopSettings?.shop_name?.trim() || DEFAULT_BUSINESS_NAME}
+            </span>{' '}
+            • Daily register, cash drawer reconciliation &amp; customer credit ledger tracking
           </p>
         </div>
 
