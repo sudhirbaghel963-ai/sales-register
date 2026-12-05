@@ -145,7 +145,7 @@ export const ShopSettingsScreen: React.FC = () => {
       <div className="bg-white p-4 rounded-xl border border-border shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2.5">
-            <img src="/logo.png" alt="Shop Logo" className="w-8 h-8 rounded-lg object-cover shadow-xs border border-border" />
+            <img src="/logo.png" alt="Shop Logo" className="w-8 h-8 rounded-lg object-contain bg-[#FEF6EB] shadow-xs border border-border" />
             <h1 className="text-lg font-bold text-text-primary tracking-tight">
               Shop Information &amp; Thermal Receipts
             </h1>
@@ -212,7 +212,7 @@ export const ShopSettingsScreen: React.FC = () => {
                 <img
                   src="/logo.png"
                   alt="Store Logo"
-                  className="w-12 h-12 rounded-xl object-cover shadow-sm border border-border shrink-0"
+                  className="w-14 h-14 rounded-xl object-contain bg-[#FEF6EB] shadow-sm border border-border shrink-0"
                 />
                 <div>
                   <div className="text-xs font-bold text-text-primary">Official Store Logo</div>

@@ -33,7 +33,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onTabChange }) => 
             <img
               src="/logo.png"
               alt={DEFAULT_BUSINESS_NAME}
-              className="w-8 h-8 rounded-lg object-cover shadow-sm border border-border"
+              className="w-8 h-8 rounded-lg object-contain bg-[#FEF6EB] shadow-sm border border-border"
             />
             <div>
               <span className="font-headline font-semibold text-text-primary text-sm leading-tight block">

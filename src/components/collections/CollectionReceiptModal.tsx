@@ -63,8 +63,8 @@ export const CollectionReceiptModal: React.FC<CollectionReceiptModalProps> = ({
           <div className="text-center space-y-1 pb-3 border-b border-dashed border-zinc-400">
             <img
               src="/logo.png"
-              alt="Logo"
-              className="w-10 h-10 mx-auto rounded-lg object-cover mb-1.5"
+              alt={shopName}
+              className="w-12 h-12 mx-auto rounded-lg object-contain bg-[#FEF6EB] border border-zinc-200 p-0.5 mb-1.5"
             />
             <h2 className="text-base font-bold font-sans tracking-tight text-black uppercase">
               {shopName}

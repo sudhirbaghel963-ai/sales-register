@@ -5,6 +5,7 @@ import { CalmSidebar } from './components/layout/CalmSidebar';
 import { CalmBottomNav } from './components/layout/CalmBottomNav';
 import { PWAInstallBanner } from './components/pwa/PWAInstallBanner';
 import { OfflineWarningBanner } from './components/pwa/OfflineWarningBanner';
+import { StartupIntro } from './components/common/StartupIntro';
 
 // Lazy-loaded pages for fast initial FCP/LCP and route-level code splitting
 const LoginScreen = lazy(() =>
@@ -354,9 +355,12 @@ function MainApp() {
 
 export function App() {
   return (
-    <AuthProvider>
-      <MainApp />
-    </AuthProvider>
+    <>
+      <StartupIntro />
+      <AuthProvider>
+        <MainApp />
+      </AuthProvider>
+    </>
   );
 }
 

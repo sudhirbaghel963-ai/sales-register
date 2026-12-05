@@ -50,11 +50,11 @@ export const CalmTopBar: React.FC<CalmTopBarProps> = React.memo(({ onNewBillClic
         <div className="flex items-center gap-2 sm:gap-3 min-w-0 shrink">
           <img
             src="/logo.png"
-            alt="Logo"
+            alt={businessName}
             width={28}
             height={28}
             decoding="async"
-            className="w-7 h-7 rounded-cm-input object-cover shadow-cm-subtle shrink-0 border border-cm-border"
+            className="w-7 h-7 rounded-cm-input object-contain bg-[#FEF6EB] shadow-cm-subtle shrink-0 border border-cm-border"
           />
           <div className="min-w-0">
             <div className="text-xs font-semibold text-cm-text leading-tight flex items-center gap-1.5 truncate">

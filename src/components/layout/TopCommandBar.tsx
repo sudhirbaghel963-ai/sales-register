@@ -21,7 +21,7 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({ onNewBillClick }) 
             <img
               src="/logo.png"
               alt={DEFAULT_BUSINESS_NAME}
-              className="w-6 h-6 rounded object-cover shadow-sm border border-polaris-nav-border"
+              className="w-6 h-6 rounded object-contain bg-[#FEF6EB] shadow-sm border border-polaris-nav-border"
             />
             <div className="hidden sm:block text-left">
               <div className="text-xs font-semibold tracking-tight leading-tight flex items-center gap-1">

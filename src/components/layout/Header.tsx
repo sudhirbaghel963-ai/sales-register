@@ -57,7 +57,7 @@ export const Header: React.FC<HeaderProps> = ({ onNewBillClick }) => {
           <img
             src="/logo.png"
             alt={DEFAULT_BUSINESS_NAME}
-            className="w-7 h-7 rounded-lg object-cover shadow-sm border border-border"
+            className="w-7 h-7 rounded-lg object-contain bg-[#FEF6EB] shadow-sm border border-border"
           />
           <div>
             <span className="font-semibold text-text-primary text-xs leading-none block">

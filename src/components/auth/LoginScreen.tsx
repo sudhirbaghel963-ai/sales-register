@@ -35,7 +35,7 @@ export const LoginScreen: React.FC = () => {
           <img
             src="/logo.png"
             alt={`${DEFAULT_BUSINESS_NAME} Logo`}
-            className="w-14 h-14 rounded-2xl object-cover mx-auto shadow-md border border-cm-border mb-2"
+            className="w-16 h-16 rounded-2xl object-contain bg-[#FEF6EB] mx-auto shadow-md border border-cm-border p-0.5 mb-2"
           />
           <h1 className="text-base font-bold tracking-tight text-cm-text">
             {DEFAULT_BUSINESS_NAME}
