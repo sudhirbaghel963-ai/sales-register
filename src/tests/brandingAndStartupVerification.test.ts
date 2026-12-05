@@ -74,10 +74,15 @@ function runBrandingAndStartupTests() {
   );
   assert(
     indexCss.includes('@keyframes vmIntroLogoEnter') &&
+      indexCss.includes('scale(0.1)') &&
+      indexCss.includes('scale(1)') &&
+      indexCss.includes('1150ms cubic-bezier') &&
+      indexCss.includes('450ms cubic-bezier') &&
+      indexCss.includes('1050ms forwards') &&
       indexCss.includes('@keyframes vmIntroTitleEnter') &&
       indexCss.includes('@keyframes vmIntroGlowPulse') &&
       indexCss.includes('@media (prefers-reduced-motion: reduce)'),
-    'index.css defines smooth logo/title/glow intro keyframes and reduced-motion override'
+    'index.css defines scale(0.1)->scale(1) spring zoom-in (1.15s), staggered 450ms title fade, glow pulse, and reduced-motion override'
   );
   assert(
     appCode.includes('<StartupIntro />') &&

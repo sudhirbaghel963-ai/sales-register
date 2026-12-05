@@ -19,8 +19,8 @@ export const StartupIntro: React.FC = () => {
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    const exitDelayMs = prefersReducedMotion ? 300 : 1350;
-    const hideDelayMs = prefersReducedMotion ? 550 : 1750;
+    const exitDelayMs = prefersReducedMotion ? 300 : 1650;
+    const hideDelayMs = prefersReducedMotion ? 550 : 2000;
 
     const exitTimer = setTimeout(() => {
       setExiting(true);
@@ -44,7 +44,7 @@ export const StartupIntro: React.FC = () => {
       role="status"
       aria-label={DEFAULT_BUSINESS_NAME}
       data-testid="startup-intro"
-      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center px-6 select-none print:hidden bg-[radial-gradient(circle_at_center,#FEF6EB_0%,#FAF4EC_52%,#F8FAFC_100%)] transition-all duration-400 ease-out ${
+      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center px-6 select-none print:hidden bg-[radial-gradient(circle_at_center,#FEF6EB_0%,#FAF4EC_52%,#F8FAFC_100%)] transition-all duration-[350ms] ease-out ${
         exiting ? 'opacity-0 scale-[1.015] pointer-events-none' : 'opacity-100 scale-100'
       }`}
     >
