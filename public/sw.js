@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sales-register-shell-v2-perf-ai';
+const CACHE_NAME = 'sales-register-shell-v2-perf-ai-v3';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -91,7 +91,26 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // App shell HTML, icons, manifest, Google Font CSS: Stale-While-Revalidate
+  // Navigation & HTML App Shell: Network-First so newly deployed bundles load immediately
+  if (
+    event.request.mode === 'navigate' ||
+    (isSameOrigin && (url.pathname === '/' || url.pathname === '/index.html'))
+  ) {
+    event.respondWith(
+      fetch(event.request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const clone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
+          return networkResponse;
+        })
+        .catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
+  // Static icons, manifest, Google Font CSS: Stale-While-Revalidate
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
       const fetchPromise = fetch(event.request)
