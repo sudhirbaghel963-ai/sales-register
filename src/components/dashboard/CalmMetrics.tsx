@@ -17,7 +17,7 @@ export const CalmMetrics: React.FC<CalmMetricsProps> = React.memo(({ stats, isLo
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
       {/* 1. Today's Gross Sales */}
-      <div className="bg-cm-surface border border-cm-border rounded-cm-card p-3 sm:p-4 lg:p-5 shadow-cm-card flex flex-col justify-between">
+      <div className="vm-section-enter vm-stagger-1 vm-card-hover bg-cm-surface border border-cm-border rounded-cm-card p-3 sm:p-4 lg:p-5 shadow-cm-card flex flex-col justify-between">
         <div>
           <div className="flex items-center justify-between text-xs text-cm-text-muted mb-1 font-medium gap-1">
             <span className="truncate">Total Sales</span>
@@ -40,7 +40,7 @@ export const CalmMetrics: React.FC<CalmMetricsProps> = React.memo(({ stats, isLo
       </div>
 
       {/* 2. Realized Cash / Drawer */}
-      <div className="bg-cm-surface border border-cm-border rounded-cm-card p-3 sm:p-4 lg:p-5 shadow-cm-card flex flex-col justify-between">
+      <div className="vm-section-enter vm-stagger-2 vm-card-hover bg-cm-surface border border-cm-border rounded-cm-card p-3 sm:p-4 lg:p-5 shadow-cm-card flex flex-col justify-between">
         <div>
           <div className="flex items-center justify-between text-xs text-cm-text-muted mb-1 font-medium gap-1">
             <span className="truncate">Drawer Cash</span>
@@ -63,7 +63,7 @@ export const CalmMetrics: React.FC<CalmMetricsProps> = React.memo(({ stats, isLo
       </div>
 
       {/* 3. Udhaar Collections */}
-      <div className="bg-cm-surface border border-cm-border rounded-cm-card p-3 sm:p-4 lg:p-5 shadow-cm-card flex flex-col justify-between">
+      <div className="vm-section-enter vm-stagger-3 vm-card-hover bg-cm-surface border border-cm-border rounded-cm-card p-3 sm:p-4 lg:p-5 shadow-cm-card flex flex-col justify-between">
         <div>
           <div className="flex items-center justify-between text-xs text-cm-text-muted mb-1 font-medium gap-1">
             <span className="truncate sm:hidden">Credit Coll.</span>
@@ -88,7 +88,7 @@ export const CalmMetrics: React.FC<CalmMetricsProps> = React.memo(({ stats, isLo
       </div>
 
       {/* 4. Total Outstanding Market Credit */}
-      <div className="bg-cm-surface border border-cm-border rounded-cm-card p-3 sm:p-4 lg:p-5 shadow-cm-card flex flex-col justify-between">
+      <div className="vm-section-enter vm-stagger-4 vm-card-hover bg-cm-surface border border-cm-border rounded-cm-card p-3 sm:p-4 lg:p-5 shadow-cm-card flex flex-col justify-between">
         <div>
           <div className="flex items-center justify-between text-xs text-cm-text-muted mb-1 font-medium gap-1">
             <span className="text-cm-badge-critical-text font-semibold truncate sm:hidden">Credit Due</span>

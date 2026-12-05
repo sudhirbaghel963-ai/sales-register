@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import type { UserRole } from '../../types';
+import { AnimatedModal } from '../common/Motion';
 
 interface CreateUserModalProps {
   isOpen: boolean;
@@ -21,8 +22,6 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -95,21 +94,27 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white border border-border rounded-xl shadow-2xl max-w-md w-full overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-        <div className="p-4 border-b border-border flex items-center justify-between bg-light-background">
-          <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-primary text-xl">person_add</span>
-            <h2 className="text-sm font-bold text-text-primary">Create New User Account</h2>
+    <AnimatedModal
+      isOpen={isOpen}
+      onClose={onClose}
+      closeOnBackdrop={!isSubmitting}
+      panelClassName="bg-white border border-border rounded-xl shadow-2xl max-w-md w-full overflow-hidden"
+    >
+      {(requestClose) => (
+        <>
+          <div className="p-4 border-b border-border flex items-center justify-between bg-light-background">
+            <div className="flex items-center gap-2">
+              <span className="material-symbols-outlined text-primary text-xl">person_add</span>
+              <h2 className="text-sm font-bold text-text-primary">Create New User Account</h2>
+            </div>
+            <button
+              type="button"
+              onClick={requestClose}
+              className="p-1 text-text-muted hover:text-text-primary rounded-lg transition"
+            >
+              <span className="material-symbols-outlined text-[18px]">close</span>
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1 text-text-muted hover:text-text-primary rounded-lg transition"
-          >
-            <span className="material-symbols-outlined text-[18px]">close</span>
-          </button>
-        </div>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           {error && (
@@ -201,7 +206,7 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
           <div className="pt-2 flex items-center justify-end gap-2 border-t border-border">
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               disabled={isSubmitting}
               className="px-4 py-2 border border-border text-xs font-semibold rounded-lg hover:bg-zinc-100 transition text-text-muted hover:text-text-primary"
             >
@@ -226,7 +231,8 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+        </>
+      )}
+    </AnimatedModal>
   );
 };

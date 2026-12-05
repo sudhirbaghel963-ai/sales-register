@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase';
 import { emitCacheInvalidation } from '../../lib/appCache';
 import type { Product } from '../../types';
 import { createIdempotencyKey, formatStockQty } from '../../utils/inventoryUtils';
+import { AnimatedModal } from '../common/Motion';
 
 interface StockAdjustmentModalProps {
   isOpen: boolean;
@@ -46,8 +47,6 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
       setError(null);
     }
   }, [isOpen, preselectedProduct, products, todayIST]);
-
-  if (!isOpen) return null;
 
   const selectedProduct = products.find((p) => p.id === productId);
   const parsedQty = Number(quantity) || 0;
@@ -115,25 +114,31 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white border border-border rounded-xl shadow-2xl max-w-md w-full my-auto overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-        <div className="p-4 border-b border-border bg-light-background flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-purple-700 text-xl">tune</span>
-            <div>
-              <h2 className="text-sm font-bold text-text-primary">Manual Stock Adjustment</h2>
-              <p className="text-[11px] text-text-muted">Reconcile physical count, damage, or shrinkage</p>
+    <AnimatedModal
+      isOpen={isOpen}
+      onClose={onClose}
+      closeOnBackdrop={!isSubmitting}
+      panelClassName="bg-white border border-border rounded-xl shadow-2xl max-w-md w-full my-auto overflow-hidden"
+    >
+      {(requestClose) => (
+        <>
+          <div className="p-4 border-b border-border bg-light-background flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="material-symbols-outlined text-purple-700 text-xl">tune</span>
+              <div>
+                <h2 className="text-sm font-bold text-text-primary">Manual Stock Adjustment</h2>
+                <p className="text-[11px] text-text-muted">Reconcile physical count, damage, or shrinkage</p>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={requestClose}
+              disabled={isSubmitting}
+              className="p-1 text-text-muted hover:text-text-primary rounded-lg transition"
+            >
+              <span className="material-symbols-outlined text-[18px]">close</span>
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isSubmitting}
-            className="p-1 text-text-muted hover:text-text-primary rounded-lg transition"
-          >
-            <span className="material-symbols-outlined text-[18px]">close</span>
-          </button>
-        </div>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4 text-xs">
           {error && (
@@ -281,7 +286,7 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
           <div className="pt-2 flex items-center justify-end gap-2 border-t border-border">
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               disabled={isSubmitting}
               className="px-4 py-2 border border-border rounded-lg font-semibold text-text-muted hover:bg-zinc-100 transition"
             >
@@ -306,7 +311,8 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+        </>
+      )}
+    </AnimatedModal>
   );
 };

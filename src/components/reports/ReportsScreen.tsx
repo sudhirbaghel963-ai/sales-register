@@ -325,7 +325,7 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({ isActive = true })
       </div>
 
       {/* 3. Filters & Export Bar */}
-      <div className="bg-white border border-border rounded-xl p-3.5 shadow-xs space-y-3">
+      <div className="vm-section-enter vm-stagger-1 bg-white border border-border rounded-xl p-3.5 shadow-xs space-y-3">
         <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
           {/* Date Presets */}
           <div className="flex flex-wrap items-center gap-1.5">
@@ -412,7 +412,7 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({ isActive = true })
       </div>
 
       {/* 4. Active Report Tables */}
-      <div className="bg-white border border-border rounded-xl shadow-xs overflow-hidden">
+      <div className="vm-section-enter vm-stagger-2 bg-white border border-border rounded-xl shadow-xs overflow-hidden">
         {loading ? (
           <div className="py-16 text-center space-y-2">
             <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto"></div>

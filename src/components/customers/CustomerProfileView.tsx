@@ -359,9 +359,9 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
       </div>
 
       {/* SECTION A & B: Profile Information & Purchase Summary */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div className="vm-section-enter vm-stagger-1 grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* SECTION A: Personal Information */}
-        <div className="bg-white border border-border rounded-xl p-4 shadow-sm space-y-3">
+        <div className="vm-card-hover bg-white border border-border rounded-xl p-4 shadow-sm space-y-3">
           <div className="flex items-center gap-2 border-b border-border pb-2">
             <span className="material-symbols-outlined text-primary text-[18px]">person</span>
             <h2 className="text-xs font-bold text-text-primary uppercase tracking-wider">
@@ -477,7 +477,7 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
       </div>
 
       {/* TABS FOR SECTIONS C, D, E */}
-      <div className="bg-white border border-border rounded-xl shadow-sm overflow-hidden">
+      <div className="vm-section-enter vm-stagger-2 bg-white border border-border rounded-xl shadow-sm overflow-hidden">
         {/* Tab navigation */}
         <div className="flex border-b border-border bg-light-background/60 px-3 pt-2 gap-2 text-xs font-semibold overflow-x-auto">
           <button

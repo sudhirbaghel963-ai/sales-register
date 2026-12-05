@@ -107,7 +107,7 @@ export const CalmOrdersTable: React.FC<CalmOrdersTableProps> = React.memo(({
   };
 
   return (
-    <div className="bg-cm-surface border border-cm-border rounded-cm-card shadow-cm-card overflow-hidden">
+    <div className="vm-section-enter vm-stagger-4 bg-cm-surface border border-cm-border rounded-cm-card shadow-cm-card overflow-hidden">
       {/* Tab Filter Header */}
       <div className="border-b border-cm-border px-2.5 sm:px-4 pt-1 sm:pt-2 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
         <div className="flex items-center gap-1 shrink-0">

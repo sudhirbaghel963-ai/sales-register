@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
 import { supabase } from '../../lib/supabase';
 import { useAuth, type UserProfile } from '../../context/AuthContext';
+import { AnimatedModal } from '../common/Motion';
 
 const CreateUserModal = lazy(() =>
   import('./CreateUserModal').then((m) => ({ default: m.CreateUserModal }))
@@ -222,7 +223,7 @@ export const UserManagementScreen: React.FC = () => {
       )}
 
       {/* 2. Search & Filter Bar */}
-      <div className="bg-white border border-border rounded-xl p-3.5 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+      <div className="vm-section-enter vm-stagger-1 bg-white border border-border rounded-xl p-3.5 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         <div className="relative flex-1">
           <span className="material-symbols-outlined absolute left-3 top-2.5 text-[18px] text-text-muted">
             search
@@ -279,7 +280,7 @@ export const UserManagementScreen: React.FC = () => {
       </div>
 
       {/* 3. User Table / Mobile Cards */}
-      <div className="bg-white border border-border rounded-xl shadow-xs overflow-hidden">
+      <div className="vm-section-enter vm-stagger-2 bg-white border border-border rounded-xl shadow-xs overflow-hidden">
         {loading ? (
           <div className="py-16 text-center space-y-2">
             <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto"></div>
@@ -481,45 +482,53 @@ export const UserManagementScreen: React.FC = () => {
 
       {/* Confirmation Modal for Toggle */}
       {toggleConfirmTarget && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white border border-border rounded-xl shadow-2xl max-w-sm w-full p-5 space-y-3 animate-in fade-in zoom-in-95">
-            <div className="flex items-center gap-2 text-amber-700">
-              <span className="material-symbols-outlined text-2xl">warning</span>
-              <h3 className="text-sm font-bold text-text-primary">
-                Confirm Status Change
-              </h3>
-            </div>
-            <p className="text-xs text-text-muted leading-relaxed">
-              Are you sure you want to{' '}
-              <strong>{toggleConfirmTarget.is_active ? 'deactivate' : 'reactivate'}</strong> the
-              account for <strong>{toggleConfirmTarget.full_name}</strong> (@{toggleConfirmTarget.username})?
-              {toggleConfirmTarget.is_active &&
-                ' Deactivated users are immediately blocked from logging in or conducting sales transactions.'}
-            </p>
-            <div className="pt-2 flex items-center justify-end gap-2 border-t border-border">
-              <button
-                type="button"
-                onClick={() => setToggleConfirmTarget(null)}
-                disabled={isToggling}
-                className="px-3.5 py-1.5 border border-border text-xs font-semibold rounded-lg text-text-muted hover:text-text-primary"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleToggleStatus}
-                disabled={isToggling}
-                className={`px-3.5 py-1.5 text-xs font-bold rounded-lg text-white shadow-xs transition ${
-                  toggleConfirmTarget.is_active
-                    ? 'bg-red-600 hover:bg-red-700'
-                    : 'bg-emerald-600 hover:bg-emerald-700'
-                }`}
-              >
-                {isToggling ? 'Updating...' : toggleConfirmTarget.is_active ? 'Deactivate Account' : 'Reactivate Account'}
-              </button>
-            </div>
-          </div>
-        </div>
+        <AnimatedModal
+          isOpen={true}
+          onClose={() => setToggleConfirmTarget(null)}
+          closeOnBackdrop={!isToggling}
+          backdropClassName="bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+          panelClassName="bg-white border border-border rounded-xl shadow-2xl max-w-sm w-full p-5 space-y-3"
+        >
+          {(requestClose) => (
+            <>
+              <div className="flex items-center gap-2 text-amber-700">
+                <span className="material-symbols-outlined text-2xl">warning</span>
+                <h3 className="text-sm font-bold text-text-primary">
+                  Confirm Status Change
+                </h3>
+              </div>
+              <p className="text-xs text-text-muted leading-relaxed">
+                Are you sure you want to{' '}
+                <strong>{toggleConfirmTarget.is_active ? 'deactivate' : 'reactivate'}</strong> the
+                account for <strong>{toggleConfirmTarget.full_name}</strong> (@{toggleConfirmTarget.username})?
+                {toggleConfirmTarget.is_active &&
+                  ' Deactivated users are immediately blocked from logging in or conducting sales transactions.'}
+              </p>
+              <div className="pt-2 flex items-center justify-end gap-2 border-t border-border">
+                <button
+                  type="button"
+                  onClick={requestClose}
+                  disabled={isToggling}
+                  className="px-3.5 py-1.5 border border-border text-xs font-semibold rounded-lg text-text-muted hover:text-text-primary"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleToggleStatus}
+                  disabled={isToggling}
+                  className={`px-3.5 py-1.5 text-xs font-bold rounded-lg text-white shadow-xs transition ${
+                    toggleConfirmTarget.is_active
+                      ? 'bg-red-600 hover:bg-red-700'
+                      : 'bg-emerald-600 hover:bg-emerald-700'
+                  }`}
+                >
+                  {isToggling ? 'Updating...' : toggleConfirmTarget.is_active ? 'Deactivate Account' : 'Reactivate Account'}
+                </button>
+              </div>
+            </>
+          )}
+        </AnimatedModal>
       )}
 
       {/* Create User Modal */}

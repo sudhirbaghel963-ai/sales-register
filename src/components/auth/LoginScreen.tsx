@@ -29,7 +29,7 @@ export const LoginScreen: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-cm-canvas flex flex-col items-center justify-center p-4 select-none">
-      <div className="max-w-[360px] w-full bg-cm-surface border border-cm-border rounded-cm-card p-6 shadow-cm-card space-y-4">
+      <div className="vm-section-enter max-w-[360px] w-full bg-cm-surface border border-cm-border rounded-cm-card p-6 shadow-cm-card space-y-4">
         {/* Brand Header */}
         <div className="text-center space-y-1">
           <img
@@ -86,7 +86,7 @@ export const LoginScreen: React.FC = () => {
           <button
             type="submit"
             disabled={loading}
-            className="w-full h-10 bg-cm-primary hover:bg-cm-primary-hover active:scale-[0.99] disabled:opacity-50 text-white font-semibold text-xs rounded-cm-input shadow-sm transition flex items-center justify-center gap-2 mt-2 cursor-pointer"
+            className="vm-pressable w-full h-10 bg-cm-primary hover:bg-cm-primary-hover active:scale-[0.99] disabled:opacity-50 text-white font-semibold text-xs rounded-cm-input shadow-sm transition flex items-center justify-center gap-2 mt-2 cursor-pointer"
           >
             {loading ? (
               <>

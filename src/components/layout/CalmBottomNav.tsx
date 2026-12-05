@@ -21,7 +21,7 @@ export const CalmBottomNav: React.FC<CalmBottomNavProps> = React.memo(({
           <button
             type="button"
             onClick={onNewBillClick}
-            className={`flex items-center justify-center gap-1.5 py-2 rounded-cm-input text-xs transition ${
+            className={`vm-pressable flex items-center justify-center gap-1.5 py-2 rounded-cm-input text-xs transition ${
               currentTab === 'pos'
                 ? 'bg-cm-primary text-white font-bold shadow-xs'
                 : 'text-cm-text-muted hover:text-cm-text border border-cm-border bg-cm-surface-subtle'
@@ -34,7 +34,7 @@ export const CalmBottomNav: React.FC<CalmBottomNavProps> = React.memo(({
           <button
             type="button"
             onClick={() => onTabChange('operator_sales')}
-            className={`flex items-center justify-center gap-1.5 py-2 rounded-cm-input text-xs transition ${
+            className={`vm-pressable flex items-center justify-center gap-1.5 py-2 rounded-cm-input text-xs transition ${
               currentTab === 'operator_sales'
                 ? 'bg-cm-primary text-white font-bold shadow-xs'
                 : 'text-cm-text-muted hover:text-cm-text border border-cm-border bg-cm-surface-subtle'
@@ -55,7 +55,7 @@ export const CalmBottomNav: React.FC<CalmBottomNavProps> = React.memo(({
         <button
           type="button"
           onClick={() => onTabChange('dashboard')}
-          className={`min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 transition ${
+          className={`vm-pressable min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 transition ${
             currentTab === 'dashboard' ? 'text-cm-text font-bold' : 'text-cm-text-muted hover:text-cm-text'
           }`}
         >
@@ -66,7 +66,7 @@ export const CalmBottomNav: React.FC<CalmBottomNavProps> = React.memo(({
         <button
           type="button"
           onClick={() => onTabChange('register')}
-          className={`min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 transition ${
+          className={`vm-pressable min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 transition ${
             currentTab === 'register' ? 'text-cm-text font-bold' : 'text-cm-text-muted hover:text-cm-text'
           }`}
         >
@@ -77,7 +77,7 @@ export const CalmBottomNav: React.FC<CalmBottomNavProps> = React.memo(({
         <button
           type="button"
           onClick={() => onTabChange('customers')}
-          className={`min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 transition ${
+          className={`vm-pressable min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 transition ${
             currentTab === 'customers' ? 'text-cm-text font-bold' : 'text-cm-text-muted hover:text-cm-text'
           }`}
         >
@@ -102,7 +102,7 @@ export const CalmBottomNav: React.FC<CalmBottomNavProps> = React.memo(({
         <button
           type="button"
           onClick={() => onTabChange('khata')}
-          className={`min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 transition ${
+          className={`vm-pressable min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 transition ${
             currentTab === 'khata' ? 'text-cm-badge-critical-text font-bold' : 'text-cm-text-muted hover:text-cm-text'
           }`}
         >
@@ -113,7 +113,7 @@ export const CalmBottomNav: React.FC<CalmBottomNavProps> = React.memo(({
         <button
           type="button"
           onClick={() => onTabChange('products')}
-          className={`min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 transition ${
+          className={`vm-pressable min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 transition ${
             currentTab === 'products' ? 'text-cm-text font-bold' : 'text-cm-text-muted hover:text-cm-text'
           }`}
         >
@@ -124,7 +124,7 @@ export const CalmBottomNav: React.FC<CalmBottomNavProps> = React.memo(({
         <button
           type="button"
           onClick={() => onTabChange('settings')}
-          className={`min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 transition ${
+          className={`vm-pressable min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 transition ${
             currentTab === 'settings' || currentTab === 'users' ? 'text-cm-text font-bold' : 'text-cm-text-muted hover:text-cm-text'
           }`}
         >

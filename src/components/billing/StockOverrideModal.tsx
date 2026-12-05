@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import type { InsufficientStockItem } from '../../types';
 import { formatStockQty } from '../../utils/inventoryUtils';
+import { AnimatedModal } from '../common/Motion';
 
 interface StockOverrideModalProps {
   isOpen: boolean;
@@ -23,26 +24,32 @@ export const StockOverrideModal: React.FC<StockOverrideModalProps> = ({
 }) => {
   const [reason, setReason] = useState('');
 
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 bg-slate-900/65 backdrop-blur-xs z-60 flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white border border-amber-300 rounded-xl shadow-2xl max-w-lg w-full overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-        {/* Header */}
-        <div className="p-4 border-b border-amber-200 bg-amber-50 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-amber-900">
-            <span className="material-symbols-outlined text-[22px] text-amber-600">warning</span>
-            <h3 className="text-sm font-bold">Insufficient Stock — Authorized Override</h3>
+    <AnimatedModal
+      isOpen={isOpen}
+      onClose={onCancel}
+      closeOnBackdrop={!isSubmitting}
+      zIndexClass="z-60"
+      backdropClassName="bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+      panelClassName="bg-white border border-amber-300 rounded-xl shadow-2xl max-w-lg w-full overflow-hidden"
+    >
+      {(requestClose) => (
+        <>
+          {/* Header */}
+          <div className="p-4 border-b border-amber-200 bg-amber-50 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-amber-900">
+              <span className="material-symbols-outlined text-[22px] text-amber-600">warning</span>
+              <h3 className="text-sm font-bold">Insufficient Stock — Authorized Override</h3>
+            </div>
+            <button
+              type="button"
+              disabled={isSubmitting}
+              onClick={requestClose}
+              className="p-1 text-amber-800 hover:bg-amber-100 rounded-lg transition"
+            >
+              <span className="material-symbols-outlined text-[18px]">close</span>
+            </button>
           </div>
-          <button
-            type="button"
-            disabled={isSubmitting}
-            onClick={onCancel}
-            className="p-1 text-amber-800 hover:bg-amber-100 rounded-lg transition"
-          >
-            <span className="material-symbols-outlined text-[18px]">close</span>
-          </button>
-        </div>
 
         {/* Body */}
         <div className="p-4 sm:p-5 space-y-4 text-xs">
@@ -107,7 +114,7 @@ export const StockOverrideModal: React.FC<StockOverrideModalProps> = ({
             <button
               type="button"
               disabled={isSubmitting}
-              onClick={onCancel}
+              onClick={requestClose}
               className="px-3.5 py-2 border border-border rounded-lg text-xs font-semibold text-text-secondary hover:bg-zinc-100 transition"
             >
               Cancel
@@ -132,7 +139,8 @@ export const StockOverrideModal: React.FC<StockOverrideModalProps> = ({
             </button>
           </div>
         </div>
-      </div>
-    </div>
+        </>
+      )}
+    </AnimatedModal>
   );
 };

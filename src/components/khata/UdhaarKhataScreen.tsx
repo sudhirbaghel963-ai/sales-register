@@ -311,8 +311,8 @@ export const UdhaarKhataScreen: React.FC<UdhaarKhataScreenProps> = ({ isActive =
       )}
 
       {/* KPI Metric Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="bg-cm-surface border border-cm-border p-3.5 rounded-cm-card shadow-sm">
+      <div className="vm-section-enter vm-stagger-1 grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="vm-card-hover bg-cm-surface border border-cm-border p-3.5 rounded-cm-card shadow-sm">
           <span className="text-[10px] font-bold text-amber-800 uppercase tracking-wider block">
             Outstanding Balance
           </span>
@@ -354,7 +354,7 @@ export const UdhaarKhataScreen: React.FC<UdhaarKhataScreenProps> = ({ isActive =
       </div>
 
       {/* Filter Tabs & Search Bar */}
-      <div className="bg-cm-surface border border-cm-border rounded-cm-card p-3 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="vm-section-enter vm-stagger-2 bg-cm-surface border border-cm-border rounded-cm-card p-3 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           {/* Status Segmented Buttons */}
           <div className="flex bg-light-background p-0.5 rounded-cm-input border border-cm-border text-xs font-semibold">
@@ -429,7 +429,7 @@ export const UdhaarKhataScreen: React.FC<UdhaarKhataScreenProps> = ({ isActive =
       </div>
 
       {/* Udhaar Khata Table */}
-      <div className="bg-cm-surface border border-cm-border rounded-cm-card shadow-sm overflow-hidden">
+      <div className="vm-section-enter vm-stagger-3 bg-cm-surface border border-cm-border rounded-cm-card shadow-sm overflow-hidden">
         {loading && khataCustomers.length === 0 ? (
           <div className="p-12 text-center text-cm-text-muted flex flex-col items-center gap-2">
             <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />

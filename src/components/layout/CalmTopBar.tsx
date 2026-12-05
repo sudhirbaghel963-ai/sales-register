@@ -95,7 +95,7 @@ export const CalmTopBar: React.FC<CalmTopBarProps> = React.memo(({ onNewBillClic
           <button
             onClick={onNewBillClick}
             type="button"
-            className="hidden sm:flex h-8 px-3.5 bg-cm-primary hover:bg-cm-primary-hover active:scale-[0.98] text-white text-xs font-semibold rounded-cm-input transition items-center gap-1.5 shadow-sm"
+            className="vm-pressable hidden sm:flex h-8 px-3.5 bg-cm-primary hover:bg-cm-primary-hover active:scale-[0.98] text-white text-xs font-semibold rounded-cm-input transition items-center gap-1.5 shadow-sm"
           >
             <span className="material-symbols-outlined text-[16px]">add</span>
             <span>New Bill</span>
@@ -106,7 +106,7 @@ export const CalmTopBar: React.FC<CalmTopBarProps> = React.memo(({ onNewBillClic
             <button
               onClick={() => setIsUserModalOpen(true)}
               title="Admin User Management"
-              className="h-7 w-7 sm:h-8 sm:w-auto sm:px-2 rounded-cm-input text-cm-text-muted hover:text-cm-text hover:bg-cm-surface-hover transition border border-transparent hover:border-cm-border flex items-center justify-center gap-1 text-xs"
+              className="vm-pressable h-7 w-7 sm:h-8 sm:w-auto sm:px-2 rounded-cm-input text-cm-text-muted hover:text-cm-text hover:bg-cm-surface-hover transition border border-transparent hover:border-cm-border flex items-center justify-center gap-1 text-xs"
             >
               <span className="material-symbols-outlined text-[17px]">manage_accounts</span>
               <span className="hidden lg:inline text-[11px]">Users</span>
@@ -131,11 +131,9 @@ export const CalmTopBar: React.FC<CalmTopBarProps> = React.memo(({ onNewBillClic
         </div>
       </header>
 
-      {isUserModalOpen && (
-        <Suspense fallback={null}>
-          <UserManagementModal isOpen={isUserModalOpen} onClose={() => setIsUserModalOpen(false)} />
-        </Suspense>
-      )}
+      <Suspense fallback={null}>
+        <UserManagementModal isOpen={isUserModalOpen} onClose={() => setIsUserModalOpen(false)} />
+      </Suspense>
     </>
   );
 });

@@ -28,6 +28,7 @@ import {
   resolveBillFinancials,
   roundCurrency,
 } from '../../utils/billAdjustmentUtils';
+import { AnimatedModal } from '../common/Motion';
 import { StockOverrideModal } from '../billing/StockOverrideModal';
 
 interface EditBillModalProps {
@@ -187,8 +188,6 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
-
-  if (!isOpen) return null;
 
   // Selected customer object
   const selectedCustomer = customers.find((c) => c.id === selectedCustomerId);
@@ -466,29 +465,37 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-      <div className="bg-white border border-border rounded-xl shadow-2xl max-w-3xl w-full my-auto flex flex-col max-h-[92vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-        {/* Header */}
-        <div className="p-4 border-b border-border bg-cm-surface flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-[20px] text-blue-600">edit_note</span>
-            <div>
-              <h3 className="text-sm font-bold text-text-primary">
-                Edit Bill <span className="font-mono">{bill.bill_number}</span>
-              </h3>
-              <p className="text-[11px] text-text-muted">
-                Make corrections and maintain verified historical ledger consistency
-              </p>
+    <>
+      <AnimatedModal
+        isOpen={isOpen}
+        onClose={onClose}
+        closeOnBackdrop={!isSubmitting}
+        backdropClassName="bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+        panelClassName="bg-white border border-border rounded-xl shadow-2xl max-w-3xl w-full my-auto flex flex-col max-h-[92vh] overflow-hidden"
+      >
+        {(requestClose) => (
+          <>
+            {/* Header */}
+            <div className="p-4 border-b border-border bg-cm-surface flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-[20px] text-blue-600">edit_note</span>
+                <div>
+                  <h3 className="text-sm font-bold text-text-primary">
+                    Edit Bill <span className="font-mono">{bill.bill_number}</span>
+                  </h3>
+                  <p className="text-[11px] text-text-muted">
+                    Make corrections and maintain verified historical ledger consistency
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={requestClose}
+                disabled={isSubmitting}
+                className="p-1 text-text-muted hover:text-text-primary rounded-lg transition"
+              >
+                <span className="material-symbols-outlined text-[18px]">close</span>
+              </button>
             </div>
-          </div>
-          <button
-            onClick={onClose}
-            disabled={isSubmitting}
-            className="p-1 text-text-muted hover:text-text-primary rounded-lg transition"
-          >
-            <span className="material-symbols-outlined text-[18px]">close</span>
-          </button>
-        </div>
 
         {/* Form Body */}
         <form onSubmit={handleSubmitEdit} className="p-4 sm:p-5 overflow-y-auto space-y-4 text-xs">
@@ -617,7 +624,7 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
 
               {/* Customer Dropdown Results */}
               {isCustomerDropdownOpen && !selectedCustomerId && (
-                <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-border rounded-lg shadow-lg max-h-48 overflow-y-auto z-20 divide-y divide-border">
+                <div className="vm-dropdown-enter absolute left-0 right-0 top-full mt-1 bg-white border border-border rounded-lg shadow-lg max-h-48 overflow-y-auto z-20 divide-y divide-border">
                   {filteredCustomers.length > 0 ? (
                     filteredCustomers.map((cust) => (
                       <button
@@ -747,7 +754,7 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
 
                           return (
                             <div
-                              className="absolute left-3 right-3 top-full mt-1 bg-white border border-zinc-200 rounded-lg shadow-xl z-50 max-h-56 overflow-y-auto divide-y divide-zinc-100"
+                              className="vm-dropdown-enter absolute left-3 right-3 top-full mt-1 bg-white border border-zinc-200 rounded-lg shadow-xl z-50 max-h-56 overflow-y-auto divide-y divide-zinc-100"
                               onMouseDown={(e) => e.preventDefault()}
                             >
                               {matches.slice(0, 10).map((suggestion, sIdx) => {
@@ -995,7 +1002,7 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
           <div className="pt-3 border-t border-border flex items-center justify-end gap-2">
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               disabled={isSubmitting}
               className="px-3 py-2 text-xs font-semibold text-text-muted hover:text-text-primary hover:bg-zinc-100 rounded-lg transition"
             >
@@ -1020,17 +1027,24 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
             </button>
           </div>
         </form>
-      </div>
+        </>
+        )}
+      </AnimatedModal>
 
       {/* Inline New Customer Modal (Admin/Partner only) */}
-      {!isSalesOperator && showNewCustomerModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-60 flex items-center justify-center p-4">
-          <div className="bg-white border border-border rounded-xl shadow-xl max-w-sm w-full p-4 space-y-3">
+      <AnimatedModal
+        isOpen={!isSalesOperator && showNewCustomerModal}
+        onClose={() => setShowNewCustomerModal(false)}
+        zIndexClass="z-60"
+        panelClassName="bg-white border border-border rounded-xl shadow-xl max-w-sm w-full p-4 space-y-3"
+      >
+        {(requestCustomerClose) => (
+          <>
             <div className="flex items-center justify-between border-b border-border pb-2">
               <h4 className="text-xs font-bold text-text-primary">Add New Customer</h4>
               <button
                 type="button"
-                onClick={() => setShowNewCustomerModal(false)}
+                onClick={requestCustomerClose}
                 className="text-text-muted hover:text-text-primary"
               >
                 <span className="material-symbols-outlined text-[16px]">close</span>
@@ -1077,7 +1091,7 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
               <div className="flex justify-end gap-2 pt-2 border-t border-border">
                 <button
                   type="button"
-                  onClick={() => setShowNewCustomerModal(false)}
+                  onClick={requestCustomerClose}
                   className="px-3 py-1.5 text-xs text-text-muted hover:bg-zinc-100 rounded-lg"
                 >
                   Cancel
@@ -1091,9 +1105,9 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </AnimatedModal>
       {/* Authorized Insufficient-Stock Override Modal (Admin & Partner Only) */}
       {!isSalesOperator && stockOverridePrompt && (
         <StockOverrideModal
@@ -1111,6 +1125,6 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
           }}
         />
       )}
-    </div>
+    </>
   );
 };

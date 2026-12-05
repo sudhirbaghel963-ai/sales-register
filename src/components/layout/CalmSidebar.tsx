@@ -28,7 +28,7 @@ export const CalmSidebar: React.FC<CalmSidebarProps> = React.memo(({ currentTab,
                 <button
                   key={item.id}
                   onClick={() => onTabChange(item.id)}
-                  className={`w-full flex items-center justify-between px-2.5 py-2 rounded-cm-input text-xs transition ${
+                  className={`vm-pressable w-full flex items-center justify-between px-2.5 py-2 rounded-cm-input text-xs transition ${
                     isActive
                       ? 'bg-cm-surface-subtle text-cm-text font-semibold border border-cm-border'
                       : 'text-cm-text-muted hover:bg-cm-surface-hover hover:text-cm-text'
@@ -93,7 +93,7 @@ export const CalmSidebar: React.FC<CalmSidebarProps> = React.memo(({ currentTab,
               <button
                 key={item.id}
                 onClick={() => onTabChange(item.id)}
-                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-cm-input text-xs transition ${
+                className={`vm-pressable w-full flex items-center justify-between px-2.5 py-1.5 rounded-cm-input text-xs transition ${
                   isActive
                     ? 'bg-cm-surface-subtle text-cm-text font-semibold border border-cm-border'
                     : 'text-cm-text-muted hover:bg-cm-surface-hover hover:text-cm-text'
@@ -135,7 +135,7 @@ export const CalmSidebar: React.FC<CalmSidebarProps> = React.memo(({ currentTab,
               <button
                 key={item.id}
                 onClick={() => onTabChange(item.id)}
-                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-cm-input text-xs transition ${
+                className={`vm-pressable w-full flex items-center justify-between px-2.5 py-1.5 rounded-cm-input text-xs transition ${
                   isActive
                     ? 'bg-cm-surface-subtle text-cm-text font-semibold border border-cm-border'
                     : 'text-cm-text-muted hover:bg-cm-surface-hover hover:text-cm-text'

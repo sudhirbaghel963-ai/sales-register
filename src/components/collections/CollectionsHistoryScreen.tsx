@@ -4,6 +4,7 @@ import { getShopSettings, subscribeCacheInvalidation } from '../../lib/appCache'
 import type { CollectionRecord, CollectionAuditLog, ShopSettings } from '../../types';
 import { formatPaymentModeUpper } from '../../utils/paymentModeUtils';
 import { ExportExcelControl } from '../common/ExportExcelControl';
+import { AnimatedModal } from '../common/Motion';
 
 const CollectPaymentModal = lazy(() =>
   import('./CollectPaymentModal').then((m) => ({ default: m.CollectPaymentModal }))
@@ -324,8 +325,8 @@ export const CollectionsHistoryScreen: React.FC<CollectionsHistoryScreenProps> =
       </div>
 
       {/* 2. Summary KPI Ribbon */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white border border-border p-3 rounded-xl shadow-xs">
+      <div className="vm-section-enter vm-stagger-1 grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="vm-card-hover bg-white border border-border p-3 rounded-xl shadow-xs">
           <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider">
             Total Active Collected
           </span>
@@ -367,7 +368,7 @@ export const CollectionsHistoryScreen: React.FC<CollectionsHistoryScreenProps> =
       </div>
 
       {/* 3. Search and Multi-Filter Bar */}
-      <div className="bg-white border border-border rounded-xl p-3.5 space-y-3 shadow-xs">
+      <div className="vm-section-enter vm-stagger-2 bg-white border border-border rounded-xl p-3.5 space-y-3 shadow-xs">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
           <div className="relative flex-1">
             <span className="material-symbols-outlined absolute left-3 top-2.5 text-[18px] text-text-muted">
@@ -468,7 +469,7 @@ export const CollectionsHistoryScreen: React.FC<CollectionsHistoryScreenProps> =
       )}
 
       {/* 4. Table / Cards Container */}
-      <div className="bg-white border border-border rounded-xl shadow-xs overflow-hidden">
+      <div className="vm-section-enter vm-stagger-3 bg-white border border-border rounded-xl shadow-xs overflow-hidden">
         {loading ? (
           <div className="py-16 text-center space-y-2">
             <div className="w-6 h-6 border-2 border-emerald-700 border-t-transparent rounded-full animate-spin mx-auto"></div>
@@ -819,22 +820,27 @@ export const CollectionsHistoryScreen: React.FC<CollectionsHistoryScreenProps> =
 
       {/* Collection Audit Log Modal */}
       {selectedForAuditView && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white border border-border rounded-xl shadow-2xl max-w-md w-full p-4 space-y-3 animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between border-b border-border pb-2">
-              <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-[20px] text-primary">history</span>
-                <h3 className="text-sm font-bold text-text-primary">
-                  Voucher Audit: REC-{selectedForAuditView.id.slice(0, 8).toUpperCase()}
-                </h3>
+        <AnimatedModal
+          isOpen={true}
+          onClose={() => setSelectedForAuditView(null)}
+          panelClassName="bg-white border border-border rounded-xl shadow-2xl max-w-md w-full p-4 space-y-3"
+        >
+          {(requestClose) => (
+            <>
+              <div className="flex items-center justify-between border-b border-border pb-2">
+                <div className="flex items-center gap-2">
+                  <span className="material-symbols-outlined text-[20px] text-primary">history</span>
+                  <h3 className="text-sm font-bold text-text-primary">
+                    Voucher Audit: REC-{selectedForAuditView.id.slice(0, 8).toUpperCase()}
+                  </h3>
+                </div>
+                <button
+                  onClick={requestClose}
+                  className="text-text-muted hover:text-text-primary"
+                >
+                  <span className="material-symbols-outlined text-[18px]">close</span>
+                </button>
               </div>
-              <button
-                onClick={() => setSelectedForAuditView(null)}
-                className="text-text-muted hover:text-text-primary"
-              >
-                <span className="material-symbols-outlined text-[18px]">close</span>
-              </button>
-            </div>
 
             <div className="space-y-2 text-xs">
               <div className="p-3 bg-light-background rounded-lg space-y-1">
@@ -903,14 +909,15 @@ export const CollectionsHistoryScreen: React.FC<CollectionsHistoryScreenProps> =
 
             <div className="flex justify-end pt-2 border-t border-border">
               <button
-                onClick={() => setSelectedForAuditView(null)}
+                onClick={requestClose}
                 className="px-4 py-1.5 bg-zinc-800 text-white text-xs font-semibold rounded-lg"
               >
                 Close
               </button>
             </div>
-          </div>
-        </div>
+            </>
+          )}
+        </AnimatedModal>
       )}
     </div>
   );

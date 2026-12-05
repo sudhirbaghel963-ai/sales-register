@@ -135,7 +135,7 @@ export const CalmBreakdown: React.FC<CalmBreakdownProps> = React.memo(({
     <>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4">
         {/* 1. Payment Methods Breakdown */}
-        <div className="lg:col-span-7 bg-cm-surface border border-cm-border rounded-cm-card p-3.5 sm:p-4 lg:p-5 shadow-cm-card flex flex-col justify-between">
+        <div className="vm-section-enter vm-stagger-2 vm-card-hover lg:col-span-7 bg-cm-surface border border-cm-border rounded-cm-card p-3.5 sm:p-4 lg:p-5 shadow-cm-card flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-1">
               <h3 className="font-semibold text-xs sm:text-sm text-cm-text">
@@ -191,7 +191,7 @@ export const CalmBreakdown: React.FC<CalmBreakdownProps> = React.memo(({
         </div>
 
         {/* 2. Rapid Debt Collection Module */}
-        <div className="lg:col-span-5 bg-cm-surface border border-cm-border rounded-cm-card p-3.5 sm:p-4 lg:p-5 shadow-cm-card flex flex-col justify-between">
+        <div className="vm-section-enter vm-stagger-3 vm-card-hover lg:col-span-5 bg-cm-surface border border-cm-border rounded-cm-card p-3.5 sm:p-4 lg:p-5 shadow-cm-card flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-1">
               <h3 className="font-semibold text-xs sm:text-sm text-cm-text flex items-center gap-1.5">
@@ -266,7 +266,7 @@ export const CalmBreakdown: React.FC<CalmBreakdownProps> = React.memo(({
 
                 {/* Dropdown Menu */}
                 {isDropdownOpen && quickCustQuery && (
-                  <div className="absolute left-0 right-0 top-full mt-1 bg-cm-surface border border-cm-border rounded-cm-card shadow-lg z-30 max-h-44 overflow-y-auto">
+                  <div className="vm-dropdown-enter absolute left-0 right-0 top-full mt-1 bg-cm-surface border border-cm-border rounded-cm-card shadow-lg z-30 max-h-44 overflow-y-auto">
                     {matchingDebtors.length > 0 ? (
                       matchingDebtors.map((debtor) => (
                         <button

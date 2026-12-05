@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import type { BillWithDetails, BillAuditLog, ShopSettings } from '../../types';
 import { formatPaymentModeLabel } from '../../utils/paymentModeUtils';
 import { formatAdjustmentINR, resolveBillFinancials } from '../../utils/billAdjustmentUtils';
+import { AnimatedModal } from '../common/Motion';
 
 const ThermalReceipt = lazy(() =>
   import('../billing/ThermalReceipt').then((m) => ({ default: m.ThermalReceipt }))
@@ -58,8 +59,6 @@ export const BillDetailModal: React.FC<BillDetailModalProps> = ({
     }
   }, [isOpen, bill.id, isSalesOperator]);
 
-  if (!isOpen) return null;
-
   const isCancelled = bill.status === 'cancelled';
 
   // Format date and time
@@ -75,9 +74,16 @@ export const BillDetailModal: React.FC<BillDetailModalProps> = ({
 
   return (
     <>
-      <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 flex items-center justify-center p-3 sm:p-4 overflow-y-auto print:hidden">
-        <div className="bg-white border border-border rounded-xl shadow-2xl max-w-2xl w-full my-auto flex flex-col max-h-[92vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-          {/* Header */}
+      <AnimatedModal
+        isOpen={isOpen}
+        onClose={onClose}
+        zIndexClass="z-40"
+        backdropClassName="bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto print:hidden"
+        panelClassName="bg-white border border-border rounded-xl shadow-2xl max-w-2xl w-full my-auto flex flex-col max-h-[92vh] overflow-hidden"
+      >
+        {(requestClose) => (
+          <>
+            {/* Header */}
           <div className="p-4 border-b border-border bg-cm-surface flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <span className="material-symbols-outlined text-[22px] text-text-muted">receipt_long</span>
@@ -106,7 +112,7 @@ export const BillDetailModal: React.FC<BillDetailModalProps> = ({
             </div>
 
             <button
-              onClick={onClose}
+              onClick={requestClose}
               className="p-1.5 text-text-muted hover:text-text-primary hover:bg-zinc-100 rounded-lg transition"
             >
               <span className="material-symbols-outlined text-[20px]">close</span>
@@ -380,15 +386,16 @@ export const BillDetailModal: React.FC<BillDetailModalProps> = ({
               )}
               <button
                 type="button"
-                onClick={onClose}
+                onClick={requestClose}
                 className="py-2 px-4 bg-zinc-800 hover:bg-black text-white text-xs font-bold rounded-lg transition"
               >
                 Close
               </button>
             </div>
           </div>
-        </div>
-      </div>
+          </>
+        )}
+      </AnimatedModal>
 
       {/* Thermal Receipt Print Modal (Lazy Loaded) */}
       {showThermalReceipt && (

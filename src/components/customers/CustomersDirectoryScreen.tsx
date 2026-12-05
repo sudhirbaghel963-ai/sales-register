@@ -299,8 +299,8 @@ export const CustomersDirectoryScreen: React.FC<CustomersDirectoryScreenProps> =
       )}
 
       {/* KPI Summary Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="bg-cm-surface border border-cm-border p-3.5 rounded-cm-card shadow-sm">
+      <div className="vm-section-enter vm-stagger-1 grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="vm-card-hover bg-cm-surface border border-cm-border p-3.5 rounded-cm-card shadow-sm">
           <span className="text-[10px] font-bold text-cm-text-muted uppercase tracking-wider block">
             Total Customers
           </span>
@@ -342,7 +342,7 @@ export const CustomersDirectoryScreen: React.FC<CustomersDirectoryScreenProps> =
       </div>
 
       {/* Search & Sort Filter Bar */}
-      <div className="bg-cm-surface border border-cm-border rounded-cm-card p-3 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="vm-section-enter vm-stagger-2 bg-cm-surface border border-cm-border rounded-cm-card p-3 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">
           <span className="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-cm-text-muted text-[17px]">
             search
@@ -380,7 +380,7 @@ export const CustomersDirectoryScreen: React.FC<CustomersDirectoryScreenProps> =
       </div>
 
       {/* Customers Table */}
-      <div className="bg-cm-surface border border-cm-border rounded-cm-card shadow-sm overflow-hidden">
+      <div className="vm-section-enter vm-stagger-3 bg-cm-surface border border-cm-border rounded-cm-card shadow-sm overflow-hidden">
         {loading && customers.length === 0 ? (
           <div className="p-12 text-center text-cm-text-muted flex flex-col items-center gap-2">
             <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />

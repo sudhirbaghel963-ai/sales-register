@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { emitCacheInvalidation } from '../../lib/appCache';
 import type { CustomerWithStats, PaymentMode } from '../../types';
+import { AnimatedModal } from '../common/Motion';
 
 interface RefundModalProps {
   customer: CustomerWithStats;
@@ -23,8 +24,6 @@ export const RefundModal: React.FC<RefundModalProps> = ({
   const [error, setError] = useState<string | null>(null);
 
   const todayIST = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
-
-  if (!isOpen) return null;
 
   // Maximum refundable amount is the advance credit balance (when balance < 0)
   const isAdvanceEligible = customer.outstanding_balance < 0;
@@ -84,22 +83,28 @@ export const RefundModal: React.FC<RefundModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white border border-border rounded-xl shadow-2xl max-w-md w-full my-auto overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-        {/* Header */}
-        <div className="p-4 border-b border-border bg-cm-surface flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-[20px] text-amber-700">currency_exchange</span>
-            <h3 className="text-sm font-bold text-text-primary">Issue Customer Refund</h3>
+    <AnimatedModal
+      isOpen={isOpen}
+      onClose={onClose}
+      closeOnBackdrop={!isSubmitting}
+      panelClassName="bg-white border border-border rounded-xl shadow-2xl max-w-md w-full my-auto overflow-hidden"
+    >
+      {(requestClose) => (
+        <>
+          {/* Header */}
+          <div className="p-4 border-b border-border bg-cm-surface flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="material-symbols-outlined text-[20px] text-amber-700">currency_exchange</span>
+              <h3 className="text-sm font-bold text-text-primary">Issue Customer Refund</h3>
+            </div>
+            <button
+              onClick={requestClose}
+              disabled={isSubmitting}
+              className="p-1 text-text-muted hover:text-text-primary rounded-lg transition"
+            >
+              <span className="material-symbols-outlined text-[18px]">close</span>
+            </button>
           </div>
-          <button
-            onClick={onClose}
-            disabled={isSubmitting}
-            className="p-1 text-text-muted hover:text-text-primary rounded-lg transition"
-          >
-            <span className="material-symbols-outlined text-[18px]">close</span>
-          </button>
-        </div>
 
         {/* Body */}
         <form onSubmit={handleIssueRefund} className="p-4 space-y-4 text-xs">
@@ -207,7 +212,7 @@ export const RefundModal: React.FC<RefundModalProps> = ({
           <div className="pt-2 flex items-center justify-end gap-2 border-t border-border">
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               disabled={isSubmitting}
               className="px-3 py-2 text-xs font-semibold text-text-muted hover:text-text-primary hover:bg-zinc-100 rounded-lg transition"
             >
@@ -234,7 +239,8 @@ export const RefundModal: React.FC<RefundModalProps> = ({
             )}
           </div>
         </form>
-      </div>
-    </div>
+        </>
+      )}
+    </AnimatedModal>
   );
 };

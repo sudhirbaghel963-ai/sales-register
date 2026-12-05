@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase';
 import { emitCacheInvalidation } from '../../lib/appCache';
 import type { Product } from '../../types';
 import { createIdempotencyKey, formatStockQty } from '../../utils/inventoryUtils';
+import { AnimatedModal } from '../common/Motion';
 
 interface StockInwardModalProps {
   isOpen: boolean;
@@ -52,8 +53,6 @@ export const StockInwardModal: React.FC<StockInwardModalProps> = ({
       setError(null);
     }
   }, [isOpen, preselectedProduct, products, todayIST]);
-
-  if (!isOpen) return null;
 
   const selectedProduct = products.find((p) => p.id === productId);
   const parsedQty = Number(quantity) || 0;
@@ -118,25 +117,31 @@ export const StockInwardModal: React.FC<StockInwardModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white border border-border rounded-xl shadow-2xl max-w-md w-full my-auto overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-        <div className="p-4 border-b border-border bg-light-background flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-emerald-600 text-xl">add_shopping_cart</span>
-            <div>
-              <h2 className="text-sm font-bold text-text-primary">Add Stock (Stock Inward)</h2>
-              <p className="text-[11px] text-text-muted">Record newly received inventory &amp; supplier batch</p>
+    <AnimatedModal
+      isOpen={isOpen}
+      onClose={onClose}
+      closeOnBackdrop={!isSubmitting}
+      panelClassName="bg-white border border-border rounded-xl shadow-2xl max-w-md w-full my-auto overflow-hidden"
+    >
+      {(requestClose) => (
+        <>
+          <div className="p-4 border-b border-border bg-light-background flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="material-symbols-outlined text-emerald-600 text-xl">add_shopping_cart</span>
+              <div>
+                <h2 className="text-sm font-bold text-text-primary">Add Stock (Stock Inward)</h2>
+                <p className="text-[11px] text-text-muted">Record newly received inventory &amp; supplier batch</p>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={requestClose}
+              disabled={isSubmitting}
+              className="p-1 text-text-muted hover:text-text-primary rounded-lg transition"
+            >
+              <span className="material-symbols-outlined text-[18px]">close</span>
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isSubmitting}
-            className="p-1 text-text-muted hover:text-text-primary rounded-lg transition"
-          >
-            <span className="material-symbols-outlined text-[18px]">close</span>
-          </button>
-        </div>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4 text-xs">
           {error && (
@@ -279,7 +284,7 @@ export const StockInwardModal: React.FC<StockInwardModalProps> = ({
           <div className="pt-2 flex items-center justify-end gap-2 border-t border-border">
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               disabled={isSubmitting}
               className="px-4 py-2 border border-border rounded-lg font-semibold text-text-muted hover:bg-zinc-100 transition"
             >
@@ -304,7 +309,8 @@ export const StockInwardModal: React.FC<StockInwardModalProps> = ({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+        </>
+      )}
+    </AnimatedModal>
   );
 };

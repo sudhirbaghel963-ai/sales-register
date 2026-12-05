@@ -320,8 +320,8 @@ export const SalesRegister: React.FC<SalesRegisterProps> = ({ onNewBillClick, is
       </div>
 
       {/* 2. Summary KPI Ribbon (Reflects Filtered Records) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white border border-border p-3 rounded-xl shadow-xs">
+      <div className="vm-section-enter vm-stagger-1 grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="vm-card-hover bg-white border border-border p-3 rounded-xl shadow-xs">
           <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider">Filtered Revenue</span>
           <div className="text-base sm:text-lg font-black text-primary font-mono mt-0.5">
             {formatINR(summaryMetrics.activeTotal)}
@@ -355,7 +355,7 @@ export const SalesRegister: React.FC<SalesRegisterProps> = ({ onNewBillClick, is
       </div>
 
       {/* 3. Search and Multi-Filter Bar */}
-      <div className="bg-white border border-border rounded-xl p-3.5 space-y-3 shadow-xs">
+      <div className="vm-section-enter vm-stagger-2 bg-white border border-border rounded-xl p-3.5 space-y-3 shadow-xs">
         {/* Main Search Row */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
           <div className="relative flex-1">
@@ -479,7 +479,7 @@ export const SalesRegister: React.FC<SalesRegisterProps> = ({ onNewBillClick, is
       )}
 
       {/* 4. Table / Card Container */}
-      <div className="bg-white border border-border rounded-xl shadow-xs overflow-hidden">
+      <div className="vm-section-enter vm-stagger-3 bg-white border border-border rounded-xl shadow-xs overflow-hidden">
         {loading ? (
           <div className="py-16 text-center space-y-2">
             <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto"></div>

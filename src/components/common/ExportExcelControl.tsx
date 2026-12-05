@@ -6,6 +6,7 @@ import {
   type DatePreset,
 } from '../../utils/dateRangeUtils';
 import type { ExportResult } from '../../utils/excelExportService';
+import { usePresence } from '../../lib/motionUtils';
 
 export interface ExportExcelControlProps {
   title: string;
@@ -45,6 +46,7 @@ export const ExportExcelControl: React.FC<ExportExcelControlProps> = ({
   onExport,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const { mounted: isModalMounted, isExiting: isModalExiting } = usePresence(isOpen, 150);
   const [preset, setPreset] = useState<DatePreset>(defaultPreset);
   const [customStart, setCustomStart] = useState('');
   const [customEnd, setCustomEnd] = useState('');
@@ -127,13 +129,17 @@ export const ExportExcelControl: React.FC<ExportExcelControlProps> = ({
         {compactMobile && <span className="sm:hidden">Excel</span>}
       </button>
 
-      {isOpen && (
+      {isModalMounted && (
         <div
-          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
+          className={`fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 ${
+            isModalExiting ? 'vm-backdrop-exit' : 'vm-backdrop-enter'
+          }`}
           onClick={() => !isExporting && setIsOpen(false)}
         >
           <div
-            className="bg-cm-surface border border-cm-border rounded-cm-card shadow-cm-modal max-w-md w-full overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+            className={`bg-cm-surface border border-cm-border rounded-cm-card shadow-cm-modal max-w-md w-full overflow-hidden ${
+              isModalExiting ? 'vm-modal-exit' : 'vm-modal-enter'
+            }`}
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}

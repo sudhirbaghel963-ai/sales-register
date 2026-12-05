@@ -11,6 +11,13 @@
     line-height: 20px;
     -webkit-font-smoothing: antialiased;
   }
+
+  button,
+  [role="button"] {
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+    transition-duration: 150ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
 }
 
 /* Material Symbols Clean Alignment */
@@ -56,6 +63,13 @@
 
 /* 80mm Continuous Thermal Receipt Print Stylesheet */
 @media print {
+  .vm-modal-enter,
+  .vm-backdrop-enter,
+  .vm-page-enter,
+  .vm-section-enter {
+    animation: none !important;
+    transform: none !important;
+  }
   body * {
     visibility: hidden;
   }
@@ -148,4 +162,262 @@
     opacity: 1 !important;
     transform: none !important;
   }
+  .vm-page-enter,
+  .vm-page-exit,
+  .vm-section-enter,
+  .vm-backdrop-enter,
+  .vm-backdrop-exit,
+  .vm-modal-enter,
+  .vm-modal-exit,
+  .vm-drawer-enter,
+  .vm-drawer-exit,
+  .vm-dropdown-enter,
+  .vm-popover-enter,
+  .vm-popover-exit,
+  .animate-in,
+  .vm-card-hover,
+  .vm-pressable,
+  button,
+  [role="button"] {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+    transform: none !important;
+  }
+}
+
+/* ============================================================================
+   VINOMANGAL ELECTRICALS — GLOBAL MOTION SYSTEM (Apple / Stripe inspired)
+   GPU-composited (opacity & transform only), subtle, consistent easing.
+   ============================================================================ */
+:root {
+  --vm-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --vm-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --vm-dur-page-enter: 220ms;
+  --vm-dur-page-exit: 115ms;
+  --vm-dur-section: 240ms;
+  --vm-dur-overlay: 170ms;
+  --vm-dur-interactive: 150ms;
+}
+
+@keyframes vmPageEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes vmPageExit {
+  0% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes vmSectionEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes vmBackdropEnter {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes vmBackdropExit {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes vmModalEnter {
+  0% {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes vmModalExit {
+  0% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.965) translateY(4px);
+  }
+}
+
+@keyframes vmDrawerEnter {
+  0% {
+    opacity: 0.4;
+    transform: translateX(24px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes vmDrawerExit {
+  0% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+@keyframes vmDropdownEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes vmPopoverEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes vmPopoverExit {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+}
+
+.vm-page-enter {
+  animation: vmPageEnter var(--vm-dur-page-enter) var(--vm-ease-out) backwards;
+}
+
+.vm-page-exit {
+  animation: vmPageExit var(--vm-dur-page-exit) var(--vm-ease-exit) forwards;
+  pointer-events: none;
+}
+
+.vm-section-enter {
+  animation: vmSectionEnter var(--vm-dur-section) var(--vm-ease-out) backwards;
+}
+
+.vm-stagger-1 { animation-delay: 35ms; }
+.vm-stagger-2 { animation-delay: 70ms; }
+.vm-stagger-3 { animation-delay: 105ms; }
+.vm-stagger-4 { animation-delay: 140ms; }
+
+.vm-backdrop-enter {
+  animation: vmBackdropEnter var(--vm-dur-overlay) var(--vm-ease-out) backwards;
+}
+
+.vm-backdrop-exit {
+  animation: vmBackdropExit 150ms var(--vm-ease-exit) forwards;
+  pointer-events: none;
+}
+
+.vm-modal-enter {
+  animation: vmModalEnter var(--vm-dur-overlay) var(--vm-ease-out) backwards;
+}
+
+.vm-modal-exit {
+  animation: vmModalExit 150ms var(--vm-ease-exit) forwards;
+  pointer-events: none;
+}
+
+.vm-drawer-enter {
+  animation: vmDrawerEnter 210ms var(--vm-ease-out) backwards;
+}
+
+.vm-drawer-exit {
+  animation: vmDrawerExit 160ms var(--vm-ease-exit) forwards;
+  pointer-events: none;
+}
+
+.vm-dropdown-enter {
+  transform-origin: top center;
+  animation: vmDropdownEnter 140ms var(--vm-ease-out) backwards;
+}
+
+.vm-popover-enter {
+  transform-origin: bottom right;
+  animation: vmPopoverEnter 170ms var(--vm-ease-out) backwards;
+}
+
+.vm-popover-exit {
+  transform-origin: bottom right;
+  animation: vmPopoverExit 140ms var(--vm-ease-exit) forwards;
+  pointer-events: none;
+}
+
+.animate-in.fade-in {
+  animation: vmSectionEnter 180ms var(--vm-ease-out) backwards;
+}
+.animate-in.fade-in.zoom-in-95 {
+  animation: vmModalEnter var(--vm-dur-overlay) var(--vm-ease-out) backwards;
+}
+.animate-in.slide-in-from-right {
+  animation: vmDrawerEnter 210ms var(--vm-ease-out) backwards;
+}
+
+.vm-pressable {
+  transition: transform var(--vm-dur-interactive) var(--vm-ease-out),
+              box-shadow var(--vm-dur-interactive) var(--vm-ease-out),
+              background-color var(--vm-dur-interactive) ease,
+              border-color var(--vm-dur-interactive) ease,
+              color var(--vm-dur-interactive) ease,
+              opacity var(--vm-dur-interactive) ease;
+}
+
+.vm-pressable:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.vm-card-hover {
+  transition: transform 180ms var(--vm-ease-out),
+              box-shadow 180ms var(--vm-ease-out),
+              border-color 180ms ease;
+}
+
+.vm-card-hover:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.06), 0 2px 4px -1px rgba(15, 23, 42, 0.03);
 }

@@ -335,7 +335,7 @@ export const AnalyticsScreen: React.FC<AnalyticsScreenProps> = ({ isActive = tru
       </div>
 
       {/* 2. Date Filter Ribbon */}
-      <div className="bg-white border border-border rounded-xl p-3.5 shadow-xs space-y-3">
+      <div className="vm-section-enter vm-stagger-1 bg-white border border-border rounded-xl p-3.5 shadow-xs space-y-3">
         <div className="flex flex-wrap items-center gap-1.5">
           {[
             { id: 'today', label: 'Today' },
@@ -400,8 +400,8 @@ export const AnalyticsScreen: React.FC<AnalyticsScreenProps> = ({ isActive = tru
       )}
 
       {/* 3. Sales KPI Cards Ribbon */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-        <div className="bg-white border border-border p-4 rounded-xl shadow-xs">
+      <div className="vm-section-enter vm-stagger-2 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+        <div className="vm-card-hover bg-white border border-border p-4 rounded-xl shadow-xs">
           <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider">
             Total Sales
           </span>
@@ -479,9 +479,9 @@ export const AnalyticsScreen: React.FC<AnalyticsScreenProps> = ({ isActive = tru
       </div>
 
       {/* 4. Sales Trends & Payment Distribution Visuals */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div className="vm-section-enter vm-stagger-3 grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Daily Sales Trend Chart Card */}
-        <div className="lg:col-span-2 bg-white border border-border rounded-xl p-4 shadow-xs space-y-3">
+        <div className="vm-card-hover lg:col-span-2 bg-white border border-border rounded-xl p-4 shadow-xs space-y-3">
           <div className="flex items-center justify-between border-b border-border pb-2">
             <div>
               <h3 className="text-xs font-bold text-text-primary uppercase tracking-wider">
@@ -570,9 +570,9 @@ export const AnalyticsScreen: React.FC<AnalyticsScreenProps> = ({ isActive = tru
       </div>
 
       {/* 5. Customer Khata & Collections Performance Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="vm-section-enter vm-stagger-4 grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Top Customers by Sales */}
-        <div className="bg-white border border-border rounded-xl p-4 shadow-xs space-y-3">
+        <div className="vm-card-hover bg-white border border-border rounded-xl p-4 shadow-xs space-y-3">
           <div className="border-b border-border pb-2">
             <h3 className="text-xs font-bold text-text-primary uppercase tracking-wider">
               Top Customers By Purchases
@@ -603,7 +603,7 @@ export const AnalyticsScreen: React.FC<AnalyticsScreenProps> = ({ isActive = tru
         </div>
 
         {/* Top Debtors by Outstanding */}
-        <div className="bg-white border border-border rounded-xl p-4 shadow-xs space-y-3">
+        <div className="vm-card-hover bg-white border border-border rounded-xl p-4 shadow-xs space-y-3">
           <div className="border-b border-border pb-2">
             <h3 className="text-xs font-bold text-amber-900 uppercase tracking-wider">
               Pending Credit Debtor Accounts

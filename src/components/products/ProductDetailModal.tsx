@@ -8,6 +8,7 @@ import {
   getStockStatusMeta,
 } from '../../utils/inventoryUtils';
 import { formatPaymentModeLabel } from '../../utils/paymentModeUtils';
+import { AnimatedModal } from '../common/Motion';
 
 interface ProductBillRow {
   id: string;
@@ -131,8 +132,6 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     }
   }, [isOpen, loadProductHistory]);
 
-  if (!isOpen) return null;
-
   const status = getProductStockStatus(product);
   const statusMeta = getStockStatusMeta(status);
   const avail = Number(product.available_stock ?? 0);
@@ -163,9 +162,15 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-      <div className="bg-white border border-border rounded-xl shadow-2xl max-w-4xl w-full my-auto flex flex-col max-h-[92vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-        {/* Header */}
+    <AnimatedModal
+      isOpen={isOpen}
+      onClose={onClose}
+      backdropClassName="bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+      panelClassName="bg-white border border-border rounded-xl shadow-2xl max-w-4xl w-full my-auto flex flex-col max-h-[92vh] overflow-hidden"
+    >
+      {(requestClose) => (
+        <>
+          {/* Header */}
         <div className="p-4 border-b border-border bg-cm-surface flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2 flex-wrap">
@@ -224,7 +229,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             </button>
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               className="p-1.5 text-text-muted hover:text-text-primary hover:bg-zinc-100 rounded-lg transition"
             >
               <span className="material-symbols-outlined text-[18px]">close</span>
@@ -445,7 +450,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             </div>
           )}
         </div>
-      </div>
-    </div>
+        </>
+      )}
+    </AnimatedModal>
   );
 };

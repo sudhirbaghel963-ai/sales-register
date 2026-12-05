@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase';
 import { emitCacheInvalidation, getCustomersWithBalances } from '../../lib/appCache';
 import type { Customer, PaymentMode, PersistedCollectionResult, ShopSettings } from '../../types';
 import { CollectionReceiptModal } from './CollectionReceiptModal';
+import { AnimatedModal } from '../common/Motion';
 
 interface CollectPaymentModalProps {
   isOpen: boolean;
@@ -66,8 +67,6 @@ export const CollectPaymentModal: React.FC<CollectPaymentModalProps> = ({
       loadCustomersWithBalances();
     }
   }, [isOpen, preselectedCustomerId, todayIST]);
-
-  if (!isOpen && !createdReceipt) return null;
 
   const selectedCustomer = customers.find((c) => c.id === selectedCustomerId);
   const currentOutstanding = selectedCustomer ? selectedCustomer.outstanding_balance : 0;
@@ -162,9 +161,14 @@ export const CollectPaymentModal: React.FC<CollectPaymentModalProps> = ({
 
   return (
     <>
-      {isOpen && !createdReceipt && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white border border-border rounded-xl shadow-2xl max-w-lg w-full my-auto overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <AnimatedModal
+        isOpen={isOpen && !createdReceipt}
+        onClose={onClose}
+        closeOnBackdrop={!isSubmitting}
+        panelClassName="bg-white border border-border rounded-xl shadow-2xl max-w-lg w-full my-auto overflow-hidden"
+      >
+        {(requestClose) => (
+          <>
             {/* Header */}
             <div className="p-4 border-b border-border bg-cm-surface flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -174,7 +178,7 @@ export const CollectPaymentModal: React.FC<CollectPaymentModalProps> = ({
                 <h3 className="text-sm font-bold text-text-primary">Collect Customer Payment</h3>
               </div>
               <button
-                onClick={onClose}
+                onClick={requestClose}
                 disabled={isSubmitting}
                 className="p-1 text-text-muted hover:text-text-primary rounded-lg transition"
               >
@@ -230,7 +234,7 @@ export const CollectPaymentModal: React.FC<CollectPaymentModalProps> = ({
                       className="w-full px-3 py-2 border border-border rounded-lg text-xs bg-white focus:ring-1 focus:ring-primary focus:border-primary"
                     />
                     {isCustomerDropdownOpen && !selectedCustomerId && (
-                      <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-border rounded-lg shadow-lg max-h-48 overflow-y-auto z-20 divide-y divide-border">
+                      <div className="vm-dropdown-enter absolute left-0 right-0 top-full mt-1 bg-white border border-border rounded-lg shadow-lg max-h-48 overflow-y-auto z-20 divide-y divide-border">
                         {filteredCustomers.length > 0 ? (
                           filteredCustomers.map((cust) => (
                             <button
@@ -417,7 +421,7 @@ export const CollectPaymentModal: React.FC<CollectPaymentModalProps> = ({
               <div className="pt-2 flex items-center justify-end gap-2 border-t border-border">
                 <button
                   type="button"
-                  onClick={onClose}
+                  onClick={requestClose}
                   disabled={isSubmitting}
                   className="px-3 py-2 text-xs font-semibold text-text-muted hover:text-text-primary hover:bg-zinc-100 rounded-lg transition"
                 >
@@ -448,9 +452,9 @@ export const CollectPaymentModal: React.FC<CollectPaymentModalProps> = ({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </AnimatedModal>
 
       {/* Printable Receipt Modal */}
       {createdReceipt && (

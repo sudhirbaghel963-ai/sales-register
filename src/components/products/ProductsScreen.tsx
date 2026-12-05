@@ -261,14 +261,14 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({ isActive = true 
       </div>
 
       {/* 2. Inventory Dashboard KPI Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+      <div className="vm-section-enter vm-stagger-1 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
         <button
           type="button"
           onClick={() => {
             setActiveSubTab('catalog');
             setStatusFilter('all');
           }}
-          className={`text-left bg-white border rounded-xl p-3.5 shadow-xs transition hover:border-primary/40 ${
+          className={`vm-card-hover text-left bg-white border rounded-xl p-3.5 shadow-xs transition hover:border-primary/40 ${
             statusFilter === 'all' && activeSubTab === 'catalog'
               ? 'border-primary ring-1 ring-primary/20'
               : 'border-border'
@@ -481,7 +481,7 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({ isActive = true 
       ) : (
         <>
           {/* Search & Status Filter Bar */}
-          <div className="bg-white border border-border rounded-xl p-3.5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="vm-section-enter vm-stagger-2 bg-white border border-border rounded-xl p-3.5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="relative flex-1">
               <span className="material-symbols-outlined absolute left-3 top-2.5 text-[18px] text-text-muted">
                 search
@@ -531,7 +531,7 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({ isActive = true 
           </div>
 
           {/* Detailed 9-Column Inventory Table / Mobile Cards */}
-          <div className="bg-white border border-border rounded-xl shadow-xs overflow-hidden">
+          <div className="vm-section-enter vm-stagger-3 bg-white border border-border rounded-xl shadow-xs overflow-hidden">
             {loading ? (
               <div className="py-16 text-center space-y-2">
                 <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto"></div>

@@ -201,8 +201,8 @@ export const SalesOperatorTodaySales: React.FC<SalesOperatorTodaySalesProps> = (
       </div>
 
       {/* KPI Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div className="bg-white border border-border rounded-xl p-4 shadow-xs flex items-center justify-between">
+      <div className="vm-section-enter vm-stagger-1 grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="vm-card-hover bg-white border border-border rounded-xl p-4 shadow-xs flex items-center justify-between">
           <div>
             <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted block">
               Today&apos;s Total Sales
@@ -219,7 +219,7 @@ export const SalesOperatorTodaySales: React.FC<SalesOperatorTodaySalesProps> = (
           </div>
         </div>
 
-        <div className="bg-white border border-border rounded-xl p-4 shadow-xs flex items-center justify-between">
+        <div className="vm-card-hover bg-white border border-border rounded-xl p-4 shadow-xs flex items-center justify-between">
           <div>
             <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted block">
               Number of Bills Created Today
@@ -255,7 +255,7 @@ export const SalesOperatorTodaySales: React.FC<SalesOperatorTodaySalesProps> = (
       )}
 
       {/* Search & Filter Toolbar (Today's Bills Only) */}
-      <div className="bg-white border border-border rounded-xl p-3.5 shadow-xs flex flex-col sm:flex-row gap-2.5">
+      <div className="vm-section-enter vm-stagger-2 bg-white border border-border rounded-xl p-3.5 shadow-xs flex flex-col sm:flex-row gap-2.5">
         <div className="relative flex-1">
           <span className="material-symbols-outlined absolute left-3 top-2.5 text-[18px] text-text-muted">
             search

@@ -188,7 +188,7 @@ export const ShopSettingsScreen: React.FC = () => {
       )}
 
       {/* 2. Settings Form Container */}
-      <div className="bg-white border border-border rounded-xl shadow-xs overflow-hidden">
+      <div className="vm-section-enter vm-stagger-1 bg-white border border-border rounded-xl shadow-xs overflow-hidden">
         {loading ? (
           <div className="py-16 text-center space-y-2">
             <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto"></div>

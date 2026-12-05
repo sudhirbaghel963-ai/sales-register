@@ -2,6 +2,7 @@ import React from 'react';
 import type { PersistedCollectionResult, ShopSettings } from '../../types';
 import { DEFAULT_BUSINESS_NAME } from '../../types';
 import { formatPaymentModeUpper } from '../../utils/paymentModeUtils';
+import { AnimatedModal } from '../common/Motion';
 
 interface CollectionReceiptModalProps {
   collection: PersistedCollectionResult;
@@ -16,8 +17,6 @@ export const CollectionReceiptModal: React.FC<CollectionReceiptModalProps> = ({
   isOpen,
   onClose,
 }) => {
-  if (!isOpen) return null;
-
   const handlePrint = () => {
     window.print();
   };
@@ -41,21 +40,26 @@ export const CollectionReceiptModal: React.FC<CollectionReceiptModalProps> = ({
   const receiptNumber = `REC-${collection.id.slice(0, 8).toUpperCase()}`;
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white border border-border rounded-xl shadow-2xl max-w-sm w-full my-auto flex flex-col max-h-[92vh] animate-in fade-in zoom-in-95 duration-150">
-        {/* Controls (Hidden in Print) */}
-        <div className="p-3 border-b border-border flex items-center justify-between bg-light-background rounded-t-xl print:hidden">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
-            <span className="material-symbols-outlined text-[18px]">check_circle</span>
-            <span>Payment Recorded Successfully</span>
+    <AnimatedModal
+      isOpen={isOpen}
+      onClose={onClose}
+      panelClassName="bg-white border border-border rounded-xl shadow-2xl max-w-sm w-full my-auto flex flex-col max-h-[92vh]"
+    >
+      {(requestClose) => (
+        <>
+          {/* Controls (Hidden in Print) */}
+          <div className="p-3 border-b border-border flex items-center justify-between bg-light-background rounded-t-xl print:hidden">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+              <span className="material-symbols-outlined text-[18px]">check_circle</span>
+              <span>Payment Recorded Successfully</span>
+            </div>
+            <button
+              onClick={requestClose}
+              className="p-1 text-text-muted hover:text-text-primary rounded-lg transition"
+            >
+              <span className="material-symbols-outlined text-[18px]">close</span>
+            </button>
           </div>
-          <button
-            onClick={onClose}
-            className="p-1 text-text-muted hover:text-text-primary rounded-lg transition"
-          >
-            <span className="material-symbols-outlined text-[18px]">close</span>
-          </button>
-        </div>
 
         {/* 80mm Thermal Receipt Layout */}
         <div id="thermal-collection-receipt" className="p-6 overflow-y-auto text-black font-mono text-[12px] leading-tight select-text">
@@ -151,13 +155,14 @@ export const CollectionReceiptModal: React.FC<CollectionReceiptModalProps> = ({
             Print 80mm Receipt
           </button>
           <button
-            onClick={onClose}
+            onClick={requestClose}
             className="px-4 py-2 bg-white hover:bg-zinc-100 text-text-primary text-xs font-semibold rounded-lg border border-border transition"
           >
             Done
           </button>
         </div>
-      </div>
-    </div>
+        </>
+      )}
+    </AnimatedModal>
   );
 };

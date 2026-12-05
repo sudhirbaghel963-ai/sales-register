@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { supabase } from '../../lib/supabase';
 import type { CustomerWithStats, CustomerLedgerEntry, BillWithDetails, ShopSettings } from '../../types';
 import { formatPaymentModeUpper } from '../../utils/paymentModeUtils';
+import { AnimatedDrawer } from '../common/Motion';
 
 const BillDetailModal = lazy(() =>
   import('../register/BillDetailModal').then((m) => ({ default: m.BillDetailModal }))
@@ -212,46 +213,46 @@ export const CustomerDetailDrawer: React.FC<CustomerDetailDrawerProps> = ({
     };
   }, [customer?.phone]);
 
-  if (!isOpen) return null;
-
   const formatINR = (val: number) =>
     `₹${val.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-end overflow-hidden">
-      <div className="bg-white border-l border-border shadow-2xl w-full max-w-2xl h-full flex flex-col overflow-hidden animate-in slide-in-from-right duration-200">
-        {/* Drawer Header */}
-        <div className="p-4 border-b border-border bg-cm-surface flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center text-sm">
-              {customer?.name ? customer.name.charAt(0).toUpperCase() : 'C'}
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-text-primary leading-tight">
-                {customer?.name || 'Customer Profile'}
-              </h3>
-              <p className="text-[11px] text-text-muted">
-                {customer?.phone || 'No phone recorded'} • ID: {customerId.slice(0, 8)}...
-              </p>
-            </div>
-          </div>
+    <>
+      <AnimatedDrawer isOpen={isOpen} onClose={onClose}>
+        {(requestClose) => (
+          <>
+            {/* Drawer Header */}
+            <div className="p-4 border-b border-border bg-cm-surface flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center text-sm">
+                  {customer?.name ? customer.name.charAt(0).toUpperCase() : 'C'}
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-text-primary leading-tight">
+                    {customer?.name || 'Customer Profile'}
+                  </h3>
+                  <p className="text-[11px] text-text-muted">
+                    {customer?.phone || 'No phone recorded'} • ID: {customerId.slice(0, 8)}...
+                  </p>
+                </div>
+              </div>
 
-          <div className="flex items-center gap-1.5">
-            <button
-              onClick={() => setIsEditModalOpen(true)}
-              className="px-2.5 py-1.5 text-xs font-semibold text-text-primary bg-white hover:bg-zinc-100 border border-border rounded-lg shadow-xs flex items-center gap-1 transition"
-            >
-              <span className="material-symbols-outlined text-[15px]">edit</span>
-              <span>Edit</span>
-            </button>
-            <button
-              onClick={onClose}
-              className="p-1.5 text-text-muted hover:text-text-primary rounded-lg transition"
-            >
-              <span className="material-symbols-outlined text-[20px]">close</span>
-            </button>
-          </div>
-        </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  onClick={() => setIsEditModalOpen(true)}
+                  className="px-2.5 py-1.5 text-xs font-semibold text-text-primary bg-white hover:bg-zinc-100 border border-border rounded-lg shadow-xs flex items-center gap-1 transition"
+                >
+                  <span className="material-symbols-outlined text-[15px]">edit</span>
+                  <span>Edit</span>
+                </button>
+                <button
+                  onClick={requestClose}
+                  className="p-1.5 text-text-muted hover:text-text-primary rounded-lg transition"
+                >
+                  <span className="material-symbols-outlined text-[20px]">close</span>
+                </button>
+              </div>
+            </div>
 
         {/* Drawer Content Body */}
         {loading ? (
@@ -660,6 +661,9 @@ export const CustomerDetailDrawer: React.FC<CustomerDetailDrawerProps> = ({
             )}
           </div>
         )}
+          </>
+        )}
+      </AnimatedDrawer>
 
         {/* Edit Customer Modal */}
         {isEditModalOpen && customer && (
@@ -734,7 +738,6 @@ export const CustomerDetailDrawer: React.FC<CustomerDetailDrawerProps> = ({
             />
           </Suspense>
         )}
-      </div>
-    </div>
+    </>
   );
 };

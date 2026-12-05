@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
 import type { UserProfile } from '../../context/AuthContext';
+import { AnimatedModal } from '../common/Motion';
 
 export const UserManagementModal: React.FC<{ isOpen: boolean; onClose: () => void }> = ({
   isOpen,
@@ -65,8 +66,6 @@ export const UserManagementModal: React.FC<{ isOpen: boolean; onClose: () => voi
       cancelled = true;
     };
   }, [isOpen, isAdmin]);
-
-  if (!isOpen) return null;
 
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -166,23 +165,29 @@ export const UserManagementModal: React.FC<{ isOpen: boolean; onClose: () => voi
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <div className="bg-light-surface border border-border rounded-2xl shadow-xl max-w-xl w-full max-h-[85vh] overflow-y-auto p-6 space-y-5">
-        <div className="flex items-center justify-between border-b border-border pb-3">
-          <div>
-            <h2 className="text-base font-bold text-text-primary flex items-center gap-2">
-              <span className="material-symbols-outlined text-primary text-[20px]">manage_accounts</span>
-              User &amp; Partner Management (Admin Only)
-            </h2>
-            <p className="text-xs text-text-muted">Create staff accounts, activate or deactivate business access</p>
+    <AnimatedModal
+      isOpen={isOpen}
+      onClose={onClose}
+      backdropClassName="bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4"
+      panelClassName="bg-light-surface border border-border rounded-2xl shadow-xl max-w-xl w-full max-h-[85vh] overflow-y-auto p-6 space-y-5"
+    >
+      {(requestClose) => (
+        <>
+          <div className="flex items-center justify-between border-b border-border pb-3">
+            <div>
+              <h2 className="text-base font-bold text-text-primary flex items-center gap-2">
+                <span className="material-symbols-outlined text-primary text-[20px]">manage_accounts</span>
+                User &amp; Partner Management (Admin Only)
+              </h2>
+              <p className="text-xs text-text-muted">Create staff accounts, activate or deactivate business access</p>
+            </div>
+            <button
+              onClick={requestClose}
+              className="p-1 text-text-muted hover:text-text-primary rounded-lg hover:bg-light-background"
+            >
+              <span className="material-symbols-outlined text-[20px]">close</span>
+            </button>
           </div>
-          <button
-            onClick={onClose}
-            className="p-1 text-text-muted hover:text-text-primary rounded-lg hover:bg-light-background"
-          >
-            <span className="material-symbols-outlined text-[20px]">close</span>
-          </button>
-        </div>
 
         {errorMsg && (
           <div className="p-2.5 rounded-lg bg-danger-subtle text-danger-dark text-xs flex items-center gap-2">
@@ -326,7 +331,8 @@ export const UserManagementModal: React.FC<{ isOpen: boolean; onClose: () => voi
             </button>
           </div>
         </form>
-      </div>
-    </div>
+        </>
+      )}
+    </AnimatedModal>
   );
 };

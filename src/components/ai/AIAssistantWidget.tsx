@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
+import { usePresence } from '../../lib/motionUtils';
 
 interface RagCitation {
   docKey: string;
@@ -113,6 +114,7 @@ function FormattedAssistantText({ content }: { content: string }) {
 export const AIAssistantWidget: React.FC = () => {
   const { user, profile } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
+  const { mounted: isPanelMounted, isExiting: isPanelExiting } = usePresence(isOpen, 140);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -277,11 +279,13 @@ export const AIAssistantWidget: React.FC = () => {
   return (
     <div className="print:hidden" data-testid="apex-ai-widget-root">
       {/* Chat Drawer / Modal */}
-      {isOpen && (
+      {isPanelMounted && (
         <section
           aria-label="Apex AI Assistant"
           data-testid="apex-ai-panel"
-          className="fixed inset-x-2.5 top-16 bottom-[74px] sm:inset-auto sm:right-5 sm:bottom-20 sm:w-[400px] sm:h-[560px] sm:max-h-[calc(100vh-104px)] z-50 bg-cm-surface border border-cm-border rounded-cm-card shadow-cm-modal flex flex-col overflow-hidden"
+          className={`fixed inset-x-2.5 top-16 bottom-[74px] sm:inset-auto sm:right-5 sm:bottom-20 sm:w-[400px] sm:h-[560px] sm:max-h-[calc(100vh-104px)] z-50 bg-cm-surface border border-cm-border rounded-cm-card shadow-cm-modal flex flex-col overflow-hidden ${
+            isPanelExiting ? 'vm-popover-exit' : 'vm-popover-enter'
+          }`}
         >
           {/* Header */}
           <header className="px-3.5 py-2.5 bg-cm-primary text-white flex items-center justify-between gap-2 shrink-0">
@@ -505,7 +509,7 @@ export const AIAssistantWidget: React.FC = () => {
         data-testid="apex-ai-launcher"
         aria-expanded={isOpen}
         aria-label={isOpen ? 'Close Apex AI Assistant' : 'Open Apex AI Assistant'}
-        className="fixed right-3 sm:right-5 bottom-[74px] lg:bottom-6 mb-[env(safe-area-inset-bottom)] z-40 h-10 px-3 sm:px-3.5 rounded-full bg-cm-primary hover:bg-cm-primary-hover active:scale-95 text-white shadow-lg border border-white/15 flex items-center gap-1.5 transition select-none"
+        className="vm-pressable fixed right-3 sm:right-5 bottom-[74px] lg:bottom-6 mb-[env(safe-area-inset-bottom)] z-40 h-10 px-3 sm:px-3.5 rounded-full bg-cm-primary hover:bg-cm-primary-hover active:scale-95 text-white shadow-lg border border-white/15 flex items-center gap-1.5 transition select-none"
       >
         <span className="material-symbols-outlined text-[18px]">
           {isOpen ? 'close' : 'auto_awesome'}

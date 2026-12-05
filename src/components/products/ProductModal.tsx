@@ -4,6 +4,7 @@ import { emitCacheInvalidation } from '../../lib/appCache';
 import type { Product, SupportedUnit } from '../../types';
 import { SUPPORTED_UNITS } from '../../types';
 import { createIdempotencyKey, formatStockQty } from '../../utils/inventoryUtils';
+import { AnimatedModal } from '../common/Motion';
 
 interface ProductModalProps {
   isOpen: boolean;
@@ -66,8 +67,6 @@ export const ProductModal: React.FC<ProductModalProps> = ({
     }
     setError(null);
   }, [productToEdit, isOpen]);
-
-  if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -169,25 +168,31 @@ export const ProductModal: React.FC<ProductModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white border border-border rounded-xl shadow-2xl max-w-lg w-full my-auto overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-        <div className="p-4 border-b border-border flex items-center justify-between bg-light-background">
-          <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-primary text-xl">
-              {productToEdit ? 'edit_square' : 'add_box'}
-            </span>
-            <h2 className="text-sm font-bold text-text-primary">
-              {productToEdit ? 'Edit Product & Inventory Settings' : 'Add New Product'}
-            </h2>
+    <AnimatedModal
+      isOpen={isOpen}
+      onClose={onClose}
+      closeOnBackdrop={!isSubmitting}
+      panelClassName="bg-white border border-border rounded-xl shadow-2xl max-w-lg w-full my-auto overflow-hidden"
+    >
+      {(requestClose) => (
+        <>
+          <div className="p-4 border-b border-border flex items-center justify-between bg-light-background">
+            <div className="flex items-center gap-2">
+              <span className="material-symbols-outlined text-primary text-xl">
+                {productToEdit ? 'edit_square' : 'add_box'}
+              </span>
+              <h2 className="text-sm font-bold text-text-primary">
+                {productToEdit ? 'Edit Product & Inventory Settings' : 'Add New Product'}
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={requestClose}
+              className="p-1 text-text-muted hover:text-text-primary rounded-lg transition"
+            >
+              <span className="material-symbols-outlined text-[18px]">close</span>
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1 text-text-muted hover:text-text-primary rounded-lg transition"
-          >
-            <span className="material-symbols-outlined text-[18px]">close</span>
-          </button>
-        </div>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4 max-h-[82vh] overflow-y-auto text-xs">
           {error && (
@@ -350,7 +355,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
           <div className="pt-2 flex items-center justify-end gap-2 border-t border-border">
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               disabled={isSubmitting}
               className="px-4 py-2 border border-border text-xs font-semibold rounded-lg hover:bg-zinc-100 transition text-text-muted hover:text-text-primary"
             >
@@ -375,7 +380,8 @@ export const ProductModal: React.FC<ProductModalProps> = ({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+        </>
+      )}
+    </AnimatedModal>
   );
 };

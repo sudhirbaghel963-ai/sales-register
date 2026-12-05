@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase';
 import { emitCacheInvalidation } from '../../lib/appCache';
 import type { BillWithDetails } from '../../types';
 import { formatPaymentModeUpper } from '../../utils/paymentModeUtils';
+import { AnimatedModal } from '../common/Motion';
 
 interface CancelBillModalProps {
   bill: BillWithDetails;
@@ -20,8 +21,6 @@ export const CancelBillModal: React.FC<CancelBillModalProps> = ({
   const [reason, setReason] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  if (!isOpen) return null;
 
   const handleCancelBill = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,22 +57,28 @@ export const CancelBillModal: React.FC<CancelBillModalProps> = ({
   const isUdhaar = bill.payment_mode === 'udhaar';
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white border border-border rounded-xl shadow-2xl max-w-md w-full my-auto overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-        {/* Header */}
-        <div className="p-4 border-b border-border bg-cm-surface flex items-center justify-between">
-          <div className="flex items-center gap-2 text-danger">
-            <span className="material-symbols-outlined text-[20px]">cancel</span>
-            <h3 className="text-sm font-bold text-text-primary">Cancel Bill {bill.bill_number}</h3>
+    <AnimatedModal
+      isOpen={isOpen}
+      onClose={onClose}
+      closeOnBackdrop={!isSubmitting}
+      panelClassName="bg-white border border-border rounded-xl shadow-2xl max-w-md w-full my-auto overflow-hidden"
+    >
+      {(requestClose) => (
+        <>
+          {/* Header */}
+          <div className="p-4 border-b border-border bg-cm-surface flex items-center justify-between">
+            <div className="flex items-center gap-2 text-danger">
+              <span className="material-symbols-outlined text-[20px]">cancel</span>
+              <h3 className="text-sm font-bold text-text-primary">Cancel Bill {bill.bill_number}</h3>
+            </div>
+            <button
+              onClick={requestClose}
+              disabled={isSubmitting}
+              className="p-1 text-text-muted hover:text-text-primary rounded-lg transition"
+            >
+              <span className="material-symbols-outlined text-[18px]">close</span>
+            </button>
           </div>
-          <button
-            onClick={onClose}
-            disabled={isSubmitting}
-            className="p-1 text-text-muted hover:text-text-primary rounded-lg transition"
-          >
-            <span className="material-symbols-outlined text-[18px]">close</span>
-          </button>
-        </div>
 
         {/* Body */}
         <form onSubmit={handleCancelBill} className="p-4 space-y-4">
@@ -159,7 +164,7 @@ export const CancelBillModal: React.FC<CancelBillModalProps> = ({
           <div className="pt-2 flex items-center justify-end gap-2 border-t border-border">
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               disabled={isSubmitting}
               className="px-3 py-2 text-xs font-semibold text-text-muted hover:text-text-primary hover:bg-zinc-100 rounded-lg transition"
             >
@@ -184,7 +189,8 @@ export const CancelBillModal: React.FC<CancelBillModalProps> = ({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+        </>
+      )}
+    </AnimatedModal>
   );
 };

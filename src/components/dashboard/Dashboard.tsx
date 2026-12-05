@@ -7,6 +7,7 @@ import { getShopSettings, subscribeCacheInvalidation } from '../../lib/appCache'
 import { getTodayIST } from '../../utils/dateRangeUtils';
 import { formatPaymentModeUpper } from '../../utils/paymentModeUtils';
 import { ExportExcelControl } from '../common/ExportExcelControl';
+import { AnimatedModal } from '../common/Motion';
 import {
   DEFAULT_BUSINESS_NAME,
   type Bill,
@@ -538,25 +539,31 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNewBillClick, isActive =
 
       {/* Clean Detail Modal */}
       {selectedBill && (
-        <div className="fixed inset-0 bg-black/30 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-cm-surface border border-cm-border rounded-cm-card shadow-cm-modal max-w-md w-full p-5 space-y-3.5 animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between border-b border-cm-border pb-2.5">
-              <div>
-                <span className="text-[10px] uppercase font-bold text-cm-text-muted tracking-wider">
-                  Order Details
-                </span>
-                <h3 className="font-bold text-base text-cm-text font-mono">
-                  {selectedBill.bill_number}
-                </h3>
+        <AnimatedModal
+          isOpen={true}
+          onClose={() => setSelectedBill(null)}
+          backdropClassName="bg-black/30 backdrop-blur-xs flex items-center justify-center p-4"
+          panelClassName="bg-cm-surface border border-cm-border rounded-cm-card shadow-cm-modal max-w-md w-full p-5 space-y-3.5"
+        >
+          {(requestClose) => (
+            <>
+              <div className="flex items-center justify-between border-b border-cm-border pb-2.5">
+                <div>
+                  <span className="text-[10px] uppercase font-bold text-cm-text-muted tracking-wider">
+                    Order Details
+                  </span>
+                  <h3 className="font-bold text-base text-cm-text font-mono">
+                    {selectedBill.bill_number}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={requestClose}
+                  className="p-1 text-cm-text-muted hover:text-cm-text rounded-cm-sm hover:bg-cm-surface-subtle"
+                >
+                  <span className="material-symbols-outlined text-[18px]">close</span>
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedBill(null)}
-                className="p-1 text-cm-text-muted hover:text-cm-text rounded-cm-sm hover:bg-cm-surface-subtle"
-              >
-                <span className="material-symbols-outlined text-[18px]">close</span>
-              </button>
-            </div>
 
             <div className="space-y-2 text-xs">
               <div className="flex justify-between py-1 border-b border-cm-divider">
@@ -609,14 +616,15 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNewBillClick, isActive =
               </button>
               <button
                 type="button"
-                onClick={() => setSelectedBill(null)}
+                onClick={requestClose}
                 className="flex-1 h-9 bg-cm-primary hover:bg-cm-primary-hover active:scale-[0.98] text-white font-semibold text-xs rounded-cm-input shadow-sm transition"
               >
                 Close
               </button>
             </div>
-          </div>
-        </div>
+            </>
+          )}
+        </AnimatedModal>
       )}
 
       {/* Dedicated Thermal Receipt Modal (Lazy Loaded) */}

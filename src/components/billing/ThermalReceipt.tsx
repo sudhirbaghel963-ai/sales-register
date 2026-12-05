@@ -11,6 +11,7 @@ import {
   formatAdjustmentINR,
   resolveBillFinancials,
 } from '../../utils/billAdjustmentUtils';
+import { AnimatedModal } from '../common/Motion';
 
 interface ThermalReceiptProps {
   bill: PersistedBillResult;
@@ -94,21 +95,26 @@ export const ThermalReceipt: React.FC<ThermalReceiptProps> = ({
   });
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white border border-border rounded-xl shadow-2xl max-w-sm w-full my-auto flex flex-col max-h-[92vh]">
-        {/* Modal Controls (Hidden in Print) */}
-        <div className="p-3 border-b border-border flex items-center justify-between bg-light-background rounded-t-xl print:hidden">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-text-primary">
-            <span className="material-symbols-outlined text-[18px] text-success-dark">check_circle</span>
-            <span>Bill Generated Successfully</span>
+    <AnimatedModal
+      isOpen={true}
+      onClose={onClose}
+      panelClassName="bg-white border border-border rounded-xl shadow-2xl max-w-sm w-full my-auto flex flex-col max-h-[92vh]"
+    >
+      {(requestClose) => (
+        <>
+          {/* Modal Controls (Hidden in Print) */}
+          <div className="p-3 border-b border-border flex items-center justify-between bg-light-background rounded-t-xl print:hidden">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-text-primary">
+              <span className="material-symbols-outlined text-[18px] text-success-dark">check_circle</span>
+              <span>Bill Generated Successfully</span>
+            </div>
+            <button
+              onClick={requestClose}
+              className="p-1 text-text-muted hover:text-text-primary rounded-lg transition"
+            >
+              <span className="material-symbols-outlined text-[18px]">close</span>
+            </button>
           </div>
-          <button
-            onClick={onClose}
-            className="p-1 text-text-muted hover:text-text-primary rounded-lg transition"
-          >
-            <span className="material-symbols-outlined text-[18px]">close</span>
-          </button>
-        </div>
 
         {/* 80mm Thermal Receipt Content */}
         <div id="thermal-receipt" className="p-6 overflow-y-auto text-black font-mono text-[12px] leading-tight select-text">
@@ -341,7 +347,8 @@ export const ThermalReceipt: React.FC<ThermalReceiptProps> = ({
             Create Next Bill
           </button>
         </div>
-      </div>
-    </div>
+        </>
+      )}
+    </AnimatedModal>
   );
 };

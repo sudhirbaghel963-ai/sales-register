@@ -6,6 +6,7 @@ import { CalmBottomNav } from './components/layout/CalmBottomNav';
 import { PWAInstallBanner } from './components/pwa/PWAInstallBanner';
 import { OfflineWarningBanner } from './components/pwa/OfflineWarningBanner';
 import { StartupIntro } from './components/common/StartupIntro';
+import { useAnimatedTabTransition } from './lib/motionUtils';
 
 // Lazy-loaded pages for fast initial FCP/LCP and route-level code splitting
 const LoginScreen = lazy(() =>
@@ -95,6 +96,7 @@ function MainApp() {
   const { user, profile, loading, isSalesOperator, hasFullAccess } = useAuth();
   const [currentTab, setCurrentTab] = useState('dashboard');
   const [visitedTabs, setVisitedTabs] = useState<Set<string>>(() => new Set(['dashboard']));
+  const { displayedTab, pageClassName } = useAnimatedTabTransition(currentTab, 115);
 
   const switchTab = useCallback(
     (tab: string) => {
@@ -227,94 +229,117 @@ function MainApp() {
         </div>
 
         <main className="flex-1 p-2.5 sm:p-5 lg:p-6 max-w-7xl w-full mx-auto pb-24 lg:pb-8 overflow-x-hidden">
-          <Suspense fallback={<PageSkeleton />}>
             {visitedTabs.has('pos') && (
-              <div className={currentTab === 'pos' ? '' : 'hidden'}>
-                <NewBillPOS
-                  isActive={currentTab === 'pos'}
-                  onBillCreated={handleBillCreated}
-                  onCancel={() => switchTab(isSalesOperator ? 'operator_sales' : 'dashboard')}
-                />
+              <div className={displayedTab === 'pos' ? pageClassName : 'hidden'}>
+                <Suspense fallback={<PageSkeleton />}>
+                  <NewBillPOS
+                    isActive={currentTab === 'pos'}
+                    onBillCreated={handleBillCreated}
+                    onCancel={() => switchTab(isSalesOperator ? 'operator_sales' : 'dashboard')}
+                  />
+                </Suspense>
               </div>
             )}
 
             {isSalesOperator && visitedTabs.has('operator_sales') && (
-              <div className={currentTab === 'operator_sales' ? '' : 'hidden'}>
-                <SalesOperatorTodaySales
-                  isActive={currentTab === 'operator_sales'}
-                  onNewBillClick={handleNewBillClick}
-                />
+              <div className={displayedTab === 'operator_sales' ? pageClassName : 'hidden'}>
+                <Suspense fallback={<PageSkeleton />}>
+                  <SalesOperatorTodaySales
+                    isActive={currentTab === 'operator_sales'}
+                    onNewBillClick={handleNewBillClick}
+                  />
+                </Suspense>
               </div>
             )}
 
             {hasFullAccess && visitedTabs.has('dashboard') && (
-              <div className={currentTab === 'dashboard' ? '' : 'hidden'}>
-                <Dashboard
-                  isActive={currentTab === 'dashboard'}
-                  onNewBillClick={handleNewBillClick}
-                />
+              <div className={displayedTab === 'dashboard' ? pageClassName : 'hidden'}>
+                <Suspense fallback={<PageSkeleton />}>
+                  <Dashboard
+                    isActive={currentTab === 'dashboard'}
+                    onNewBillClick={handleNewBillClick}
+                  />
+                </Suspense>
               </div>
             )}
 
             {hasFullAccess && visitedTabs.has('register') && (
-              <div className={currentTab === 'register' ? '' : 'hidden'}>
-                <SalesRegister
-                  isActive={currentTab === 'register'}
-                  onNewBillClick={handleNewBillClick}
-                />
+              <div className={displayedTab === 'register' ? pageClassName : 'hidden'}>
+                <Suspense fallback={<PageSkeleton />}>
+                  <SalesRegister
+                    isActive={currentTab === 'register'}
+                    onNewBillClick={handleNewBillClick}
+                  />
+                </Suspense>
               </div>
             )}
 
             {hasFullAccess && visitedTabs.has('customers') && (
-              <div className={currentTab === 'customers' ? '' : 'hidden'}>
-                <CustomersDirectoryScreen isActive={currentTab === 'customers'} />
+              <div className={displayedTab === 'customers' ? pageClassName : 'hidden'}>
+                <Suspense fallback={<PageSkeleton />}>
+                  <CustomersDirectoryScreen isActive={currentTab === 'customers'} />
+                </Suspense>
               </div>
             )}
 
             {hasFullAccess && visitedTabs.has('khata') && (
-              <div className={currentTab === 'khata' ? '' : 'hidden'}>
-                <UdhaarKhataScreen isActive={currentTab === 'khata'} />
+              <div className={displayedTab === 'khata' ? pageClassName : 'hidden'}>
+                <Suspense fallback={<PageSkeleton />}>
+                  <UdhaarKhataScreen isActive={currentTab === 'khata'} />
+                </Suspense>
               </div>
             )}
 
             {hasFullAccess && visitedTabs.has('collections') && (
-              <div className={currentTab === 'collections' ? '' : 'hidden'}>
-                <CollectionsHistoryScreen isActive={currentTab === 'collections'} />
+              <div className={displayedTab === 'collections' ? pageClassName : 'hidden'}>
+                <Suspense fallback={<PageSkeleton />}>
+                  <CollectionsHistoryScreen isActive={currentTab === 'collections'} />
+                </Suspense>
               </div>
             )}
 
             {hasFullAccess && visitedTabs.has('products') && (
-              <div className={currentTab === 'products' ? '' : 'hidden'}>
-                <ProductsScreen isActive={currentTab === 'products'} />
+              <div className={displayedTab === 'products' ? pageClassName : 'hidden'}>
+                <Suspense fallback={<PageSkeleton />}>
+                  <ProductsScreen isActive={currentTab === 'products'} />
+                </Suspense>
               </div>
             )}
 
             {hasFullAccess && visitedTabs.has('analytics') && (
-              <div className={currentTab === 'analytics' ? '' : 'hidden'}>
-                <AnalyticsScreen isActive={currentTab === 'analytics'} />
+              <div className={displayedTab === 'analytics' ? pageClassName : 'hidden'}>
+                <Suspense fallback={<PageSkeleton />}>
+                  <AnalyticsScreen isActive={currentTab === 'analytics'} />
+                </Suspense>
               </div>
             )}
 
             {hasFullAccess && visitedTabs.has('reports') && (
-              <div className={currentTab === 'reports' ? '' : 'hidden'}>
-                <ReportsScreen isActive={currentTab === 'reports'} />
+              <div className={displayedTab === 'reports' ? pageClassName : 'hidden'}>
+                <Suspense fallback={<PageSkeleton />}>
+                  <ReportsScreen isActive={currentTab === 'reports'} />
+                </Suspense>
               </div>
             )}
 
             {hasFullAccess && visitedTabs.has('settings') && (
-              <div className={currentTab === 'settings' ? '' : 'hidden'}>
-                <ShopSettingsScreen />
+              <div className={displayedTab === 'settings' ? pageClassName : 'hidden'}>
+                <Suspense fallback={<PageSkeleton />}>
+                  <ShopSettingsScreen />
+                </Suspense>
               </div>
             )}
 
             {hasFullAccess && visitedTabs.has('users') && (
-              <div className={currentTab === 'users' ? '' : 'hidden'}>
-                <UserManagementScreen />
+              <div className={displayedTab === 'users' ? pageClassName : 'hidden'}>
+                <Suspense fallback={<PageSkeleton />}>
+                  <UserManagementScreen />
+                </Suspense>
               </div>
             )}
 
             {!KNOWN_TABS.has(currentTab) && (
-              <div className="bg-white border border-border rounded-xl p-10 text-center space-y-2 shadow-sm">
+              <div className="vm-page-enter bg-white border border-border rounded-xl p-10 text-center space-y-2 shadow-sm">
                 <span className="material-symbols-outlined text-3xl text-text-muted">construction</span>
                 <h2 className="text-base font-bold text-text-primary capitalize">
                   {currentTab.replace('_', ' ')} View
@@ -330,7 +355,6 @@ function MainApp() {
                 </button>
               </div>
             )}
-          </Suspense>
         </main>
       </div>
 

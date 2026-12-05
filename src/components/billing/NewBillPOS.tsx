@@ -878,7 +878,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
 
         return (
           <div
-            className="absolute left-0 w-full min-w-[240px] top-full mt-1 bg-white border border-zinc-200 rounded-lg shadow-2xl z-50 max-h-56 overflow-y-auto divide-y divide-zinc-100"
+            className="vm-dropdown-enter absolute left-0 w-full min-w-[240px] top-full mt-1 bg-white border border-zinc-200 rounded-lg shadow-2xl z-50 max-h-56 overflow-y-auto divide-y divide-zinc-100"
             onMouseDown={(e) => e.preventDefault()}
           >
             {matches.slice(0, 10).map((suggestion, sIdx) => {
@@ -1004,7 +1004,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
         {/* Left Column: Items & Customer (8 cols) */}
         <div className="lg:col-span-8 space-y-4">
           {/* 1. Customer Section */}
-          <div className="bg-white border border-border rounded-xl p-4 shadow-sm">
+          <div className="vm-section-enter vm-stagger-1 bg-white border border-border rounded-xl p-4 shadow-sm">
             <div className="flex items-center justify-between mb-2">
               <h2 className="text-xs font-bold text-text-primary uppercase tracking-wider flex items-center gap-1.5">
                 <span className="material-symbols-outlined text-[18px] text-primary">person</span>
@@ -1201,7 +1201,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
                 {/* Smart Customer Suggestions Dropdown */}
                 {showCustomerDropdown && customerSearch.trim().length >= 1 && (
                   <div
-                    className="absolute left-0 right-0 top-full mt-1 bg-white border border-border rounded-lg shadow-2xl z-50 max-h-56 overflow-y-auto divide-y divide-border-subtle"
+                    className="vm-dropdown-enter absolute left-0 right-0 top-full mt-1 bg-white border border-border rounded-lg shadow-2xl z-50 max-h-56 overflow-y-auto divide-y divide-border-subtle"
                     onMouseDown={(e) => e.preventDefault()}
                   >
                     <div
@@ -1375,7 +1375,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
           </div>
 
           {/* 2. Items Section */}
-          <div className="bg-white border border-border rounded-xl p-4 shadow-sm space-y-3">
+          <div className="vm-section-enter vm-stagger-2 bg-white border border-border rounded-xl p-4 shadow-sm space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border-subtle pb-2">
               <div>
                 <h2 className="text-xs font-bold text-text-primary uppercase tracking-wider flex items-center gap-1.5">
@@ -1594,7 +1594,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
         {/* Right Column: Checkout, Date & Payment Mode (4 cols) */}
         <div className="lg:col-span-4 space-y-4 lg:sticky lg:top-[68px]">
           {/* Bill Meta & Date */}
-          <div className="bg-white border border-border rounded-xl p-4 shadow-sm space-y-3">
+          <div className="vm-section-enter vm-stagger-3 bg-white border border-border rounded-xl p-4 shadow-sm space-y-3">
             <h2 className="text-xs font-bold text-text-primary uppercase tracking-wider flex items-center gap-1.5">
               <span className="material-symbols-outlined text-[18px] text-primary">calendar_today</span>
               Bill Date (IST)
