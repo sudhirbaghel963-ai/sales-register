@@ -2,6 +2,7 @@ import React, { useState, useMemo, lazy, Suspense } from 'react';
 import { supabase } from '../../lib/supabase';
 import { emitCacheInvalidation } from '../../lib/appCache';
 import { getTodayIST } from '../../utils/dateRangeUtils';
+import { AnimatedDropdown } from '../common/AnimatedDropdown';
 import type { PaymentBreakdown, PaymentMode, PersistedCollectionResult, ShopSettings } from '../../types';
 
 const CollectionReceiptModal = lazy(() =>
@@ -265,34 +266,35 @@ export const CalmBreakdown: React.FC<CalmBreakdownProps> = React.memo(({
                 </div>
 
                 {/* Dropdown Menu */}
-                {isDropdownOpen && quickCustQuery && (
-                  <div className="vm-dropdown-enter absolute left-0 right-0 top-full mt-1 bg-cm-surface border border-cm-border rounded-cm-card shadow-lg z-30 max-h-44 overflow-y-auto">
-                    {matchingDebtors.length > 0 ? (
-                      matchingDebtors.map((debtor) => (
-                        <button
-                          key={debtor.customer_id}
-                          type="button"
-                          onClick={() => handleSelectDebtor(debtor)}
-                          className="w-full px-3 py-2 text-left hover:bg-cm-surface-hover flex items-center justify-between text-xs border-b border-cm-divider last:border-0"
-                        >
-                          <div>
-                            <div className="font-semibold text-cm-text">{debtor.name}</div>
-                            {debtor.phone && (
-                              <div className="text-[10px] text-cm-text-muted font-mono">{debtor.phone}</div>
-                            )}
-                          </div>
-                          <span className="font-mono font-bold text-cm-badge-critical-text text-[11px]">
-                            ₹{debtor.outstanding_balance.toLocaleString('en-IN')}
-                          </span>
-                        </button>
-                      ))
-                    ) : (
-                      <div className="px-3 py-3 text-center text-xs text-cm-text-muted">
-                        No debtor customers found.
-                      </div>
-                    )}
-                  </div>
-                )}
+                <AnimatedDropdown
+                  isOpen={Boolean(isDropdownOpen && quickCustQuery)}
+                  className="absolute left-0 right-0 top-full mt-1 bg-cm-surface border border-cm-border rounded-cm-card shadow-lg z-30 max-h-44 overflow-y-auto"
+                >
+                  {matchingDebtors.length > 0 ? (
+                    matchingDebtors.map((debtor) => (
+                      <button
+                        key={debtor.customer_id}
+                        type="button"
+                        onClick={() => handleSelectDebtor(debtor)}
+                        className="w-full px-3 py-2 text-left hover:bg-cm-surface-hover flex items-center justify-between text-xs border-b border-cm-divider last:border-0"
+                      >
+                        <div>
+                          <div className="font-semibold text-cm-text">{debtor.name}</div>
+                          {debtor.phone && (
+                            <div className="text-[10px] text-cm-text-muted font-mono">{debtor.phone}</div>
+                          )}
+                        </div>
+                        <span className="font-mono font-bold text-cm-badge-critical-text text-[11px]">
+                          ₹{debtor.outstanding_balance.toLocaleString('en-IN')}
+                        </span>
+                      </button>
+                    ))
+                  ) : (
+                    <div className="px-3 py-3 text-center text-xs text-cm-text-muted">
+                      No debtor customers found.
+                    </div>
+                  )}
+                </AnimatedDropdown>
               </div>
 
               <div className="grid grid-cols-2 gap-2">

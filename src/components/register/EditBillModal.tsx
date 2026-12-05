@@ -29,6 +29,7 @@ import {
   roundCurrency,
 } from '../../utils/billAdjustmentUtils';
 import { AnimatedModal } from '../common/Motion';
+import { AnimatedDropdown } from '../common/AnimatedDropdown';
 import { StockOverrideModal } from '../billing/StockOverrideModal';
 
 interface EditBillModalProps {
@@ -623,44 +624,45 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
               </div>
 
               {/* Customer Dropdown Results */}
-              {isCustomerDropdownOpen && !selectedCustomerId && (
-                <div className="vm-dropdown-enter absolute left-0 right-0 top-full mt-1 bg-white border border-border rounded-lg shadow-lg max-h-48 overflow-y-auto z-20 divide-y divide-border">
-                  {filteredCustomers.length > 0 ? (
-                    filteredCustomers.map((cust) => (
-                      <button
-                        type="button"
-                        key={cust.id}
-                        onClick={() => {
-                          setSelectedCustomerId(cust.id);
-                          setIsCustomerDropdownOpen(false);
-                        }}
-                        className="w-full px-3 py-2 text-left hover:bg-zinc-50 flex items-center justify-between transition"
-                      >
-                        <div>
-                          <div className="font-semibold text-xs text-text-primary">{cust.name}</div>
-                          {cust.phone && <div className="text-[10px] text-text-muted">{cust.phone}</div>}
-                        </div>
-                        <span className="material-symbols-outlined text-[16px] text-text-muted">chevron_right</span>
-                      </button>
-                    ))
-                  ) : (
-                    <div className="p-3 text-center text-text-muted text-[11px]">
-                      No matching customer found.{' '}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowNewCustomerModal(true);
-                          setNewCustName(customerSearch);
-                          setIsCustomerDropdownOpen(false);
-                        }}
-                        className="text-primary font-semibold hover:underline ml-1"
-                      >
-                        Create &quot;{customerSearch}&quot;?
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
+              <AnimatedDropdown
+                isOpen={isCustomerDropdownOpen && !selectedCustomerId}
+                className="absolute left-0 right-0 top-full mt-1 bg-white border border-border rounded-lg shadow-lg max-h-48 overflow-y-auto z-20 divide-y divide-border"
+              >
+                {filteredCustomers.length > 0 ? (
+                  filteredCustomers.map((cust) => (
+                    <button
+                      type="button"
+                      key={cust.id}
+                      onClick={() => {
+                        setSelectedCustomerId(cust.id);
+                        setIsCustomerDropdownOpen(false);
+                      }}
+                      className="w-full px-3 py-2 text-left hover:bg-zinc-50 flex items-center justify-between transition"
+                    >
+                      <div>
+                        <div className="font-semibold text-xs text-text-primary">{cust.name}</div>
+                        {cust.phone && <div className="text-[10px] text-text-muted">{cust.phone}</div>}
+                      </div>
+                      <span className="material-symbols-outlined text-[16px] text-text-muted">chevron_right</span>
+                    </button>
+                  ))
+                ) : (
+                  <div className="p-3 text-center text-text-muted text-[11px]">
+                    No matching customer found.{' '}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowNewCustomerModal(true);
+                        setNewCustName(customerSearch);
+                        setIsCustomerDropdownOpen(false);
+                      }}
+                      className="text-primary font-semibold hover:underline ml-1"
+                    >
+                      Create &quot;{customerSearch}&quot;?
+                    </button>
+                  </div>
+                )}
+              </AnimatedDropdown>
             </div>
           </div>
 
@@ -747,14 +749,15 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
                         />
 
                         {/* Flipkart-Style Smart Product Suggestions Dropdown */}
-                        {activeProductRowId === item.id && item.product_name.trim().length > 0 && (() => {
+                        {(() => {
                           const query = item.product_name.trim().toLowerCase();
-                          const matches = products.filter((p) => p.name.toLowerCase().includes(query));
-                          if (matches.length === 0) return null;
+                          const matches = query.length > 0 ? products.filter((p) => p.name.toLowerCase().includes(query)) : [];
+                          const isSuggestionsOpen = activeProductRowId === item.id && matches.length > 0;
 
                           return (
-                            <div
-                              className="vm-dropdown-enter absolute left-3 right-3 top-full mt-1 bg-white border border-zinc-200 rounded-lg shadow-xl z-50 max-h-56 overflow-y-auto divide-y divide-zinc-100"
+                            <AnimatedDropdown
+                              isOpen={isSuggestionsOpen}
+                              className="absolute left-3 right-3 top-full mt-1 bg-white border border-zinc-200 rounded-lg shadow-xl z-50 max-h-56 overflow-y-auto divide-y divide-zinc-100"
                               onMouseDown={(e) => e.preventDefault()}
                             >
                               {matches.slice(0, 10).map((suggestion, sIdx) => {
@@ -807,7 +810,7 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
                                   </div>
                                 );
                               })}
-                            </div>
+                            </AnimatedDropdown>
                           );
                         })()}
                       </td>

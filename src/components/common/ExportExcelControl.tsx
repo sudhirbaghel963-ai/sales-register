@@ -46,7 +46,7 @@ export const ExportExcelControl: React.FC<ExportExcelControlProps> = ({
   onExport,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
-  const { mounted: isModalMounted, isExiting: isModalExiting } = usePresence(isOpen, 150);
+  const { mounted: isModalMounted, isExiting: isModalExiting } = usePresence(isOpen, 350);
   const [preset, setPreset] = useState<DatePreset>(defaultPreset);
   const [customStart, setCustomStart] = useState('');
   const [customEnd, setCustomEnd] = useState('');

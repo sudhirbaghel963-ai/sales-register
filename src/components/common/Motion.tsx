@@ -35,7 +35,7 @@ export const AnimatedModal: React.FC<AnimatedModalProps> = ({
   zIndexClass = 'z-50',
   closeOnBackdrop = true,
 }) => {
-  const { mounted, exiting, requestClose } = useOverlayTransition(isOpen, onClose, 150);
+  const { mounted, exiting, requestClose } = useOverlayTransition(isOpen, onClose, 350);
 
   if (!mounted) return null;
 
@@ -74,7 +74,7 @@ export const AnimatedDrawer: React.FC<AnimatedDrawerProps> = ({
   zIndexClass = 'z-50',
   panelClassName = 'bg-white border-l border-border shadow-2xl w-full max-w-2xl h-full flex flex-col overflow-hidden',
 }) => {
-  const { mounted, exiting, requestClose } = useOverlayTransition(isOpen, onClose, 160);
+  const { mounted, exiting, requestClose } = useOverlayTransition(isOpen, onClose, 350);
 
   if (!mounted) return null;
 

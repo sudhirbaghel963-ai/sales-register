@@ -114,7 +114,7 @@ function FormattedAssistantText({ content }: { content: string }) {
 export const AIAssistantWidget: React.FC = () => {
   const { user, profile } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
-  const { mounted: isPanelMounted, isExiting: isPanelExiting } = usePresence(isOpen, 140);
+  const { mounted: isPanelMounted, isExiting: isPanelExiting } = usePresence(isOpen, 350);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);

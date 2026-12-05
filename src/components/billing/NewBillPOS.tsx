@@ -32,6 +32,7 @@ import {
   createIdempotencyKey,
 } from '../../utils/inventoryUtils';
 import { StockOverrideModal } from './StockOverrideModal';
+import { AnimatedDropdown } from '../common/AnimatedDropdown';
 
 const ThermalReceipt = lazy(() =>
   import('./ThermalReceipt').then((m) => ({ default: m.ThermalReceipt }))
@@ -871,14 +872,15 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
       )}
 
       {/* Flipkart-Style Smart Product Suggestions Dropdown */}
-      {activeProductRowId === item.id && item.product_name.trim().length > 0 && (() => {
+      {(() => {
         const query = item.product_name.trim().toLowerCase();
-        const matches = products.filter((p) => p.name.toLowerCase().includes(query));
-        if (matches.length === 0) return null;
+        const matches = query.length > 0 ? products.filter((p) => p.name.toLowerCase().includes(query)) : [];
+        const isSuggestionsOpen = activeProductRowId === item.id && matches.length > 0;
 
         return (
-          <div
-            className="vm-dropdown-enter absolute left-0 w-full min-w-[240px] top-full mt-1 bg-white border border-zinc-200 rounded-lg shadow-2xl z-50 max-h-56 overflow-y-auto divide-y divide-zinc-100"
+          <AnimatedDropdown
+            isOpen={isSuggestionsOpen}
+            className="absolute left-0 w-full min-w-[240px] top-full mt-1 bg-white border border-zinc-200 rounded-lg shadow-2xl z-50 max-h-56 overflow-y-auto divide-y divide-zinc-100"
             onMouseDown={(e) => e.preventDefault()}
           >
             {matches.slice(0, 10).map((suggestion, sIdx) => {
@@ -930,7 +932,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
                 </div>
               );
             })}
-          </div>
+          </AnimatedDropdown>
         );
       })()}
     </div>
@@ -1199,115 +1201,114 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
                 </div>
 
                 {/* Smart Customer Suggestions Dropdown */}
-                {showCustomerDropdown && customerSearch.trim().length >= 1 && (
+                <AnimatedDropdown
+                  isOpen={showCustomerDropdown && customerSearch.trim().length >= 1}
+                  className="absolute left-0 right-0 top-full mt-1 bg-white border border-border rounded-lg shadow-2xl z-50 max-h-56 overflow-y-auto divide-y divide-border-subtle"
+                  onMouseDown={(e) => e.preventDefault()}
+                >
                   <div
-                    className="vm-dropdown-enter absolute left-0 right-0 top-full mt-1 bg-white border border-border rounded-lg shadow-2xl z-50 max-h-56 overflow-y-auto divide-y divide-border-subtle"
-                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      setSelectedCustomer(null);
+                      setCustomerSearch('');
+                      setShowCustomerDropdown(false);
+                    }}
+                    className="p-2.5 text-xs hover:bg-light-background cursor-pointer flex items-center justify-between"
                   >
-                    <div
-                      onClick={() => {
-                        setSelectedCustomer(null);
-                        setCustomerSearch('');
-                        setShowCustomerDropdown(false);
-                      }}
-                      className="p-2.5 text-xs hover:bg-light-background cursor-pointer flex items-center justify-between"
-                    >
-                      <div className="flex items-center gap-2">
-                        <span className="material-symbols-outlined text-[16px] text-zinc-400">store</span>
-                        <span className="font-semibold text-text-primary">Walk-in Customer (Default)</span>
-                      </div>
-                      <span className="text-[10px] text-text-muted font-sans">Cash / Direct Sale</span>
+                    <div className="flex items-center gap-2">
+                      <span className="material-symbols-outlined text-[16px] text-zinc-400">store</span>
+                      <span className="font-semibold text-text-primary">Walk-in Customer (Default)</span>
                     </div>
+                    <span className="text-[10px] text-text-muted font-sans">Cash / Direct Sale</span>
+                  </div>
 
-                    {filteredCustomers.map((cust, sIdx) => {
-                      const isHighlighted = highlightedCustomerIndex === sIdx;
-                      const hasUdhaar = Number(cust.current_balance) > 0;
-                      return (
-                        <div
-                          key={cust.id}
-                          onClick={() => handleSelectCustomer(cust)}
-                          onMouseEnter={() => setHighlightedCustomerIndex(sIdx)}
-                          className={`p-2.5 text-xs cursor-pointer flex items-center justify-between transition ${
-                            isHighlighted ? 'bg-blue-50 text-blue-900 font-medium' : 'hover:bg-zinc-50 text-zinc-800'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2.5 truncate mr-2">
-                            <div
-                              className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
-                                isHighlighted ? 'bg-primary text-white' : 'bg-zinc-100 text-zinc-600'
-                              }`}
-                            >
-                              <span className="material-symbols-outlined text-[15px]">person</span>
-                            </div>
-                            <div className="truncate">
-                              <div className="font-bold text-text-primary truncate">
-                                {highlightMatch(cust.name, customerSearch)}
-                              </div>
-                              <div className="text-[11px] text-text-muted flex items-center gap-2 font-mono">
-                                {cust.phone ? (
-                                  <span>Ph: {highlightMatch(cust.phone, customerSearch)}</span>
-                                ) : (
-                                  <span className="italic font-sans text-[10px]">No phone</span>
-                                )}
-                                {!isSalesOperator && cust.address && (
-                                  <span className="truncate max-w-[120px] font-sans">· {cust.address}</span>
-                                )}
-                              </div>
-                            </div>
+                  {filteredCustomers.map((cust, sIdx) => {
+                    const isHighlighted = highlightedCustomerIndex === sIdx;
+                    const hasUdhaar = Number(cust.current_balance) > 0;
+                    return (
+                      <div
+                        key={cust.id}
+                        onClick={() => handleSelectCustomer(cust)}
+                        onMouseEnter={() => setHighlightedCustomerIndex(sIdx)}
+                        className={`p-2.5 text-xs cursor-pointer flex items-center justify-between transition ${
+                          isHighlighted ? 'bg-blue-50 text-blue-900 font-medium' : 'hover:bg-zinc-50 text-zinc-800'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 truncate mr-2">
+                          <div
+                            className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
+                              isHighlighted ? 'bg-primary text-white' : 'bg-zinc-100 text-zinc-600'
+                            }`}
+                          >
+                            <span className="material-symbols-outlined text-[15px]">person</span>
                           </div>
-
-                          {!isSalesOperator && (
-                            <div className="shrink-0 text-right">
-                              {hasUdhaar ? (
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 whitespace-nowrap">
-                                  Due: ₹{Number(cust.current_balance).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                                </span>
+                          <div className="truncate">
+                            <div className="font-bold text-text-primary truncate">
+                              {highlightMatch(cust.name, customerSearch)}
+                            </div>
+                            <div className="text-[11px] text-text-muted flex items-center gap-2 font-mono">
+                              {cust.phone ? (
+                                <span>Ph: {highlightMatch(cust.phone, customerSearch)}</span>
                               ) : (
-                                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 whitespace-nowrap">
-                                  Clear
-                                </span>
+                                <span className="italic font-sans text-[10px]">No phone</span>
+                              )}
+                              {!isSalesOperator && cust.address && (
+                                <span className="truncate max-w-[120px] font-sans">· {cust.address}</span>
                               )}
                             </div>
-                          )}
+                          </div>
                         </div>
-                      );
-                    })}
 
-                    {filteredCustomers.length === 0 && (
-                      <div className="p-3 text-center text-xs text-text-muted">
-                        <div>No existing customer found matching &quot;{customerSearch}&quot;.</div>
                         {!isSalesOperator && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setNewCustName(customerSearch.trim());
-                              setIsAddingCustomer(true);
-                              setShowCustomerDropdown(false);
-                            }}
-                            className="mt-1.5 inline-flex items-center gap-1 text-primary font-bold hover:underline"
-                          >
-                            <span className="material-symbols-outlined text-[15px]">person_add</span>
-                            <span>Add &quot;{customerSearch.trim()}&quot; as new customer</span>
-                          </button>
+                          <div className="shrink-0 text-right">
+                            {hasUdhaar ? (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 whitespace-nowrap">
+                                Due: ₹{Number(cust.current_balance).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                              </span>
+                            ) : (
+                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 whitespace-nowrap">
+                                Clear
+                              </span>
+                            )}
+                          </div>
                         )}
                       </div>
-                    )}
+                    );
+                  })}
 
-                    {!isSalesOperator && filteredCustomers.length > 0 && (
-                      <div
-                        onClick={() => {
-                          setNewCustName(customerSearch.trim());
-                          setIsAddingCustomer(true);
-                          setShowCustomerDropdown(false);
-                        }}
-                        className="p-2 bg-light-background hover:bg-zinc-100 cursor-pointer text-xs text-primary font-semibold flex items-center justify-center gap-1.5 border-t border-border-subtle"
-                      >
-                        <span className="material-symbols-outlined text-[15px]">add_circle</span>
-                        <span>Add &quot;{customerSearch.trim()}&quot; as new customer instead</span>
-                      </div>
-                    )}
-                  </div>
-                )}
+                  {filteredCustomers.length === 0 && (
+                    <div className="p-3 text-center text-xs text-text-muted">
+                      <div>No existing customer found matching &quot;{customerSearch}&quot;.</div>
+                      {!isSalesOperator && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setNewCustName(customerSearch.trim());
+                            setIsAddingCustomer(true);
+                            setShowCustomerDropdown(false);
+                          }}
+                          className="mt-1.5 inline-flex items-center gap-1 text-primary font-bold hover:underline"
+                        >
+                          <span className="material-symbols-outlined text-[15px]">person_add</span>
+                          <span>Add &quot;{customerSearch.trim()}&quot; as new customer</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {!isSalesOperator && filteredCustomers.length > 0 && (
+                    <div
+                      onClick={() => {
+                        setNewCustName(customerSearch.trim());
+                        setIsAddingCustomer(true);
+                        setShowCustomerDropdown(false);
+                      }}
+                      className="p-2 bg-light-background hover:bg-zinc-100 cursor-pointer text-xs text-primary font-semibold flex items-center justify-center gap-1.5 border-t border-border-subtle"
+                    >
+                      <span className="material-symbols-outlined text-[15px]">add_circle</span>
+                      <span>Add &quot;{customerSearch.trim()}&quot; as new customer instead</span>
+                    </div>
+                  )}
+                </AnimatedDropdown>
               </div>
             )}
 

@@ -12,7 +12,7 @@ export function prefersReducedMotion(): boolean {
  * upward fade-in (10px -> 0) of the incoming page without re-animating on
  * ordinary component re-renders.
  */
-export function useAnimatedTabTransition(targetTab: string, exitMs = 120) {
+export function useAnimatedTabTransition(targetTab: string, exitMs = 300) {
   const [displayedTab, setDisplayedTab] = useState(targetTab);
 
   useEffect(() => {
@@ -40,7 +40,7 @@ export function useAnimatedTabTransition(targetTab: string, exitMs = 120) {
  * Keeps an overlay mounted briefly while its exit animation finishes
  * when `isOpen` changes from true to false.
  */
-export function usePresence(isOpen: boolean, exitMs = 150) {
+export function usePresence(isOpen: boolean, exitMs = 350) {
   const [renderOpen, setRenderOpen] = useState(isOpen);
   const wasOpenRef = useRef(isOpen);
 
@@ -71,7 +71,7 @@ export function usePresence(isOpen: boolean, exitMs = 150) {
  * - If user clicks close/backdrop (`requestClose`), plays exit for `exitMs`, then invokes
  *   `onClose()` and immediately marks exit done so there is NEVER a double-delay.
  */
-export function useOverlayTransition(isOpen: boolean, onClose: () => void, exitMs = 150) {
+export function useOverlayTransition(isOpen: boolean, onClose: () => void, exitMs = 350) {
   const [renderOpen, setRenderOpen] = useState(isOpen);
   const [isClosing, setIsClosing] = useState(false);
   const wasOpenRef = useRef(isOpen);

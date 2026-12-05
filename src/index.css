@@ -15,8 +15,8 @@
   button,
   [role="button"] {
     transition-property: color, background-color, border-color, box-shadow, opacity, transform;
-    transition-duration: 150ms;
-    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    transition-duration: 260ms;
+    transition-timing-function: cubic-bezier(0.42, 0, 0.25, 1);
   }
 }
 
@@ -66,7 +66,11 @@
   .vm-modal-enter,
   .vm-backdrop-enter,
   .vm-page-enter,
-  .vm-section-enter {
+  .vm-section-enter,
+  .vm-dropdown-enter,
+  .vm-dropdown-exit,
+  .vm-popover-enter,
+  .vm-popover-exit {
     animation: none !important;
     transform: none !important;
   }
@@ -172,6 +176,7 @@
   .vm-drawer-enter,
   .vm-drawer-exit,
   .vm-dropdown-enter,
+  .vm-dropdown-exit,
   .vm-popover-enter,
   .vm-popover-exit,
   .animate-in,
@@ -190,19 +195,24 @@
    GPU-composited (opacity & transform only), subtle, consistent easing.
    ============================================================================ */
 :root {
-  --vm-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --vm-ease-exit: cubic-bezier(0.4, 0, 1, 1);
-  --vm-dur-page-enter: 220ms;
-  --vm-dur-page-exit: 115ms;
-  --vm-dur-section: 240ms;
-  --vm-dur-overlay: 170ms;
-  --vm-dur-interactive: 150ms;
+  --vm-ease-in-out: cubic-bezier(0.42, 0, 0.25, 1);
+  --vm-ease-out: cubic-bezier(0.42, 0, 0.25, 1);
+  --vm-ease-exit: cubic-bezier(0.4, 0, 0.6, 1);
+  --vm-dur-page-enter: 800ms;
+  --vm-dur-page-exit: 300ms;
+  --vm-dur-section: 700ms;
+  --vm-dur-overlay: 450ms;
+  --vm-dur-overlay-enter: 450ms;
+  --vm-dur-overlay-exit: 350ms;
+  --vm-dur-dropdown-enter: 350ms;
+  --vm-dur-dropdown-exit: 250ms;
+  --vm-dur-interactive: 260ms;
 }
 
 @keyframes vmPageEnter {
   0% {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(12px);
   }
   100% {
     opacity: 1;
@@ -224,7 +234,7 @@
 @keyframes vmSectionEnter {
   0% {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(10px);
   }
   100% {
     opacity: 1;
@@ -305,6 +315,17 @@
   }
 }
 
+@keyframes vmDropdownExit {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
 @keyframes vmPopoverEnter {
   0% {
     opacity: 0;
@@ -328,7 +349,7 @@
 }
 
 .vm-page-enter {
-  animation: vmPageEnter var(--vm-dur-page-enter) var(--vm-ease-out) backwards;
+  animation: vmPageEnter var(--vm-dur-page-enter) var(--vm-ease-in-out) backwards;
 }
 
 .vm-page-exit {
@@ -337,70 +358,76 @@
 }
 
 .vm-section-enter {
-  animation: vmSectionEnter var(--vm-dur-section) var(--vm-ease-out) backwards;
+  animation: vmSectionEnter var(--vm-dur-section) var(--vm-ease-in-out) backwards;
 }
 
-.vm-stagger-1 { animation-delay: 35ms; }
-.vm-stagger-2 { animation-delay: 70ms; }
-.vm-stagger-3 { animation-delay: 105ms; }
-.vm-stagger-4 { animation-delay: 140ms; }
+.vm-stagger-1 { animation-delay: 100ms; }
+.vm-stagger-2 { animation-delay: 200ms; }
+.vm-stagger-3 { animation-delay: 300ms; }
+.vm-stagger-4 { animation-delay: 400ms; }
 
 .vm-backdrop-enter {
-  animation: vmBackdropEnter var(--vm-dur-overlay) var(--vm-ease-out) backwards;
+  animation: vmBackdropEnter var(--vm-dur-overlay-enter) var(--vm-ease-in-out) backwards;
 }
 
 .vm-backdrop-exit {
-  animation: vmBackdropExit 150ms var(--vm-ease-exit) forwards;
+  animation: vmBackdropExit var(--vm-dur-overlay-exit) var(--vm-ease-exit) forwards;
   pointer-events: none;
 }
 
 .vm-modal-enter {
-  animation: vmModalEnter var(--vm-dur-overlay) var(--vm-ease-out) backwards;
+  animation: vmModalEnter var(--vm-dur-overlay-enter) var(--vm-ease-in-out) backwards;
 }
 
 .vm-modal-exit {
-  animation: vmModalExit 150ms var(--vm-ease-exit) forwards;
+  animation: vmModalExit var(--vm-dur-overlay-exit) var(--vm-ease-exit) forwards;
   pointer-events: none;
 }
 
 .vm-drawer-enter {
-  animation: vmDrawerEnter 210ms var(--vm-ease-out) backwards;
+  animation: vmDrawerEnter var(--vm-dur-overlay-enter) var(--vm-ease-in-out) backwards;
 }
 
 .vm-drawer-exit {
-  animation: vmDrawerExit 160ms var(--vm-ease-exit) forwards;
+  animation: vmDrawerExit var(--vm-dur-overlay-exit) var(--vm-ease-exit) forwards;
   pointer-events: none;
 }
 
 .vm-dropdown-enter {
   transform-origin: top center;
-  animation: vmDropdownEnter 140ms var(--vm-ease-out) backwards;
+  animation: vmDropdownEnter var(--vm-dur-dropdown-enter) var(--vm-ease-in-out) backwards;
+}
+
+.vm-dropdown-exit {
+  transform-origin: top center;
+  animation: vmDropdownExit var(--vm-dur-dropdown-exit) var(--vm-ease-exit) forwards;
+  pointer-events: none;
 }
 
 .vm-popover-enter {
   transform-origin: bottom right;
-  animation: vmPopoverEnter 170ms var(--vm-ease-out) backwards;
+  animation: vmPopoverEnter var(--vm-dur-overlay-enter) var(--vm-ease-in-out) backwards;
 }
 
 .vm-popover-exit {
   transform-origin: bottom right;
-  animation: vmPopoverExit 140ms var(--vm-ease-exit) forwards;
+  animation: vmPopoverExit var(--vm-dur-overlay-exit) var(--vm-ease-exit) forwards;
   pointer-events: none;
 }
 
 .animate-in.fade-in {
-  animation: vmSectionEnter 180ms var(--vm-ease-out) backwards;
+  animation: vmSectionEnter var(--vm-dur-section) var(--vm-ease-in-out) backwards;
 }
 .animate-in.fade-in.zoom-in-95 {
-  animation: vmModalEnter var(--vm-dur-overlay) var(--vm-ease-out) backwards;
+  animation: vmModalEnter var(--vm-dur-overlay-enter) var(--vm-ease-in-out) backwards;
 }
 .animate-in.slide-in-from-right {
-  animation: vmDrawerEnter 210ms var(--vm-ease-out) backwards;
+  animation: vmDrawerEnter var(--vm-dur-overlay-enter) var(--vm-ease-in-out) backwards;
 }
 
 .vm-pressable {
-  transition: transform var(--vm-dur-interactive) var(--vm-ease-out),
-              box-shadow var(--vm-dur-interactive) var(--vm-ease-out),
+  transition: transform var(--vm-dur-interactive) var(--vm-ease-in-out),
+              box-shadow var(--vm-dur-interactive) var(--vm-ease-in-out),
               background-color var(--vm-dur-interactive) ease,
               border-color var(--vm-dur-interactive) ease,
               color var(--vm-dur-interactive) ease,
@@ -412,9 +439,9 @@
 }
 
 .vm-card-hover {
-  transition: transform 180ms var(--vm-ease-out),
-              box-shadow 180ms var(--vm-ease-out),
-              border-color 180ms ease;
+  transition: transform 280ms var(--vm-ease-in-out),
+              box-shadow 280ms var(--vm-ease-in-out),
+              border-color 280ms ease;
 }
 
 .vm-card-hover:hover {

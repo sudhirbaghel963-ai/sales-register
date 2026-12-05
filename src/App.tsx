@@ -96,7 +96,7 @@ function MainApp() {
   const { user, profile, loading, isSalesOperator, hasFullAccess } = useAuth();
   const [currentTab, setCurrentTab] = useState('dashboard');
   const [visitedTabs, setVisitedTabs] = useState<Set<string>>(() => new Set(['dashboard']));
-  const { displayedTab, pageClassName } = useAnimatedTabTransition(currentTab, 115);
+  const { displayedTab, pageClassName } = useAnimatedTabTransition(currentTab, 300);
 
   const switchTab = useCallback(
     (tab: string) => {

@@ -4,6 +4,7 @@ import { emitCacheInvalidation, getCustomersWithBalances } from '../../lib/appCa
 import type { Customer, PaymentMode, PersistedCollectionResult, ShopSettings } from '../../types';
 import { CollectionReceiptModal } from './CollectionReceiptModal';
 import { AnimatedModal } from '../common/Motion';
+import { AnimatedDropdown } from '../common/AnimatedDropdown';
 
 interface CollectPaymentModalProps {
   isOpen: boolean;
@@ -233,43 +234,44 @@ export const CollectPaymentModal: React.FC<CollectPaymentModalProps> = ({
                       placeholder="Search customer by name or phone..."
                       className="w-full px-3 py-2 border border-border rounded-lg text-xs bg-white focus:ring-1 focus:ring-primary focus:border-primary"
                     />
-                    {isCustomerDropdownOpen && !selectedCustomerId && (
-                      <div className="vm-dropdown-enter absolute left-0 right-0 top-full mt-1 bg-white border border-border rounded-lg shadow-lg max-h-48 overflow-y-auto z-20 divide-y divide-border">
-                        {filteredCustomers.length > 0 ? (
-                          filteredCustomers.map((cust) => (
-                            <button
-                              type="button"
-                              key={cust.id}
-                              onClick={() => {
-                                setSelectedCustomerId(cust.id);
-                                setIsCustomerDropdownOpen(false);
-                              }}
-                              className="w-full px-3 py-2 text-left hover:bg-zinc-50 flex items-center justify-between transition"
-                            >
-                              <div>
-                                <div className="font-semibold text-xs text-text-primary">
-                                  {cust.name}
-                                </div>
-                                {cust.phone && (
-                                  <div className="text-[10px] text-text-muted">{cust.phone}</div>
-                                )}
+                    <AnimatedDropdown
+                      isOpen={isCustomerDropdownOpen && !selectedCustomerId}
+                      className="absolute left-0 right-0 top-full mt-1 bg-white border border-border rounded-lg shadow-lg max-h-48 overflow-y-auto z-20 divide-y divide-border"
+                    >
+                      {filteredCustomers.length > 0 ? (
+                        filteredCustomers.map((cust) => (
+                          <button
+                            type="button"
+                            key={cust.id}
+                            onClick={() => {
+                              setSelectedCustomerId(cust.id);
+                              setIsCustomerDropdownOpen(false);
+                            }}
+                            className="w-full px-3 py-2 text-left hover:bg-zinc-50 flex items-center justify-between transition"
+                          >
+                            <div>
+                              <div className="font-semibold text-xs text-text-primary">
+                                {cust.name}
                               </div>
-                              <span
-                                className={`font-mono text-xs font-bold ${
-                                  cust.outstanding_balance > 0 ? 'text-amber-800' : 'text-emerald-700'
-                                }`}
-                              >
-                                ₹{cust.outstanding_balance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                              </span>
-                            </button>
-                          ))
-                        ) : (
-                          <div className="p-3 text-center text-text-muted text-[11px]">
-                            No matching customer found.
-                          </div>
-                        )}
-                      </div>
-                    )}
+                              {cust.phone && (
+                                <div className="text-[10px] text-text-muted">{cust.phone}</div>
+                              )}
+                            </div>
+                            <span
+                              className={`font-mono text-xs font-bold ${
+                                cust.outstanding_balance > 0 ? 'text-amber-800' : 'text-emerald-700'
+                              }`}
+                            >
+                              ₹{cust.outstanding_balance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                            </span>
+                          </button>
+                        ))
+                      ) : (
+                        <div className="p-3 text-center text-text-muted text-[11px]">
+                          No matching customer found.
+                        </div>
+                      )}
+                    </AnimatedDropdown>
                   </div>
                 )}
               </div>
