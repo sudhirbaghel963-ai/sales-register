@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import {
   getCustomersWithBalances,
   getPosCustomersLookup,
-  getPosHierarchy,
+  getPosCategoryCatalog,
   getPosProductsLookup,
   getShopSettings,
   emitCacheInvalidation,
@@ -12,10 +12,10 @@ import {
 } from '../../lib/appCache';
 import { SUPPORTED_UNITS } from '../../types';
 import type {
+  Category,
   Customer,
-  MainProduct,
   Product,
-  SubProduct,
+  SubCategory,
   BillItemInput,
   PaymentMode,
   PersistedBillResult,
@@ -29,13 +29,15 @@ import {
   roundCurrency,
 } from '../../utils/billAdjustmentUtils';
 import {
-  filterMatchingProductVariants,
+  filterMatchingProducts,
+  formatProductBillLabel,
+  formatProductCategoryPath,
   formatStockQty,
   parseInsufficientStockError,
   createIdempotencyKey,
 } from '../../utils/inventoryUtils';
 import { StockOverrideModal } from './StockOverrideModal';
-import { PosVariantCascadeSelector } from './PosVariantCascadeSelector';
+import { PosCategoryCascadeSelector } from './PosCategoryCascadeSelector';
 import { AnimatedDropdown } from '../common/AnimatedDropdown';
 
 const ThermalReceipt = lazy(() =>
@@ -115,8 +117,8 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
   }, [selectedCustomer]);
 
   // --- Product & Line Items State ---
-  const [mainProducts, setMainProducts] = useState<MainProduct[]>([]);
-  const [subProducts, setSubProducts] = useState<SubProduct[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [subCategories, setSubCategories] = useState<SubCategory[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [activeProductRowId, setActiveProductRowId] = useState<string | null>(null);
   const [highlightedSuggestionIndex, setHighlightedSuggestionIndex] = useState<number>(-1);
@@ -162,10 +164,10 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
 
   const loadProducts = useCallback(async (force = false) => {
     try {
-      const hierarchy = await getPosHierarchy(force);
-      setMainProducts(hierarchy.main_products);
-      setSubProducts(hierarchy.sub_products);
-      setProducts(hierarchy.variants);
+      const catalog = await getPosCategoryCatalog(force);
+      setCategories(catalog.categories);
+      setSubCategories(catalog.sub_categories);
+      setProducts(catalog.products);
     } catch (err) {
       console.warn('Product load skipped:', err);
     }
@@ -368,7 +370,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
           return {
             ...i,
             product_id: product.id,
-            product_name: product.name,
+            product_name: formatProductBillLabel(product),
             unit: product.default_unit || i.unit || 'Piece',
             unit_price: nextPrice,
             total_price: Math.round(q * p * 100) / 100,
@@ -800,17 +802,17 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
 
     return (
     <div className="relative w-full product-suggestion-container">
-      <PosVariantCascadeSelector
-        mainProducts={mainProducts}
-        subProducts={subProducts}
-        variants={products}
+      <PosCategoryCascadeSelector
+        categories={categories}
+        subCategories={subCategories}
+        products={products}
         selectedProductId={item.product_id}
-        onSelectVariant={(variant) => handleSelectProductSuggestion(item.id, variant)}
+        onSelectProduct={(product) => handleSelectProductSuggestion(item.id, product)}
       />
       <input
         type="text"
         required
-        placeholder="Search by product, brand, size, SKU or type custom..."
+        placeholder="Search by category, sub-category, product, SKU or type custom..."
         value={item.product_name}
         onChange={(e) => {
           handleItemChange(item.id, 'product_name', e.target.value);
@@ -824,7 +826,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
         }}
         onKeyDown={(e) => {
           if (activeProductRowId !== item.id) return;
-          const matches = filterMatchingProductVariants(products, item.product_name);
+          const matches = filterMatchingProducts(products, item.product_name);
           if (matches.length === 0) return;
 
           if (e.key === 'ArrowDown') {
@@ -881,7 +883,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
 
       {/* Flipkart-Style Smart Product Suggestions Dropdown */}
       {(() => {
-        const matches = filterMatchingProductVariants(products, item.product_name);
+        const matches = filterMatchingProducts(products, item.product_name);
         const isSuggestionsOpen = activeProductRowId === item.id && matches.length > 0;
 
         return (
@@ -893,6 +895,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
             {matches.slice(0, 10).map((suggestion, sIdx) => {
               const isHighlighted = highlightedSuggestionIndex === sIdx;
               const stockQty = Number(suggestion.available_stock ?? 0);
+              const catPath = formatProductCategoryPath(suggestion);
               return (
                 <div
                   key={suggestion.id}
@@ -912,9 +915,16 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
                     >
                       search
                     </span>
-                    <span className="truncate">
-                      {highlightMatch(suggestion.name, item.product_name)}
-                    </span>
+                    <div className="truncate">
+                      <span className="truncate block">
+                        {highlightMatch(suggestion.name, item.product_name)}
+                      </span>
+                      {catPath && (
+                        <span className="text-[10px] text-text-muted truncate block">
+                          {catPath}
+                        </span>
+                      )}
+                    </div>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     {suggestion.selling_price !== null &&

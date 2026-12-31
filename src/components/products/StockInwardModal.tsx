@@ -4,7 +4,7 @@ import { emitCacheInvalidation } from '../../lib/appCache';
 import type { Product } from '../../types';
 import { createIdempotencyKey, formatStockQty } from '../../utils/inventoryUtils';
 import { AnimatedModal } from '../common/Motion';
-import { VariantHierarchySelect } from './VariantHierarchySelect';
+import { CategoryProductSelect } from './CategoryProductSelect';
 
 interface StockInwardModalProps {
   isOpen: boolean;
@@ -152,10 +152,10 @@ export const StockInwardModal: React.FC<StockInwardModalProps> = ({
             </div>
           )}
 
-          <VariantHierarchySelect
+          <CategoryProductSelect
             products={products}
             value={productId}
-            label="Product / Variant"
+            label="Product"
             onChange={(nextId) => {
               idempotencyKeyRef.current = null;
               setProductId(nextId);

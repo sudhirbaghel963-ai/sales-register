@@ -144,34 +144,44 @@ export function createIdempotencyKey(prefix = 'inv'): string {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
 }
 
-export function formatVariantDisplayName(
-  mainName: string,
-  subName: string,
-  variantSize: string
+export function formatProductCategoryPath(
+  product: Pick<Product, 'category_name' | 'sub_category_name'>
 ): string {
-  return [mainName.trim(), subName.trim(), variantSize.trim()]
+  return [product.category_name?.trim(), product.sub_category_name?.trim()]
     .filter(Boolean)
-    .join(' - ');
+    .join(' → ');
 }
 
-export function generateVariantSkuCandidate(
-  mainName: string,
-  subName: string,
-  variantSize: string
+export function formatProductBillLabel(
+  product: Pick<Product, 'name' | 'category_name' | 'sub_category_name'>
 ): string {
-  const seg = (val: string, len: number) =>
-    val
+  if (product.sub_category_name && product.category_name) {
+    return `${product.category_name.trim()} - ${product.sub_category_name.trim()} - ${product.name.trim()}`;
+  }
+  if (product.category_name) {
+    return `${product.category_name.trim()} - ${product.name.trim()}`;
+  }
+  return product.name.trim();
+}
+
+export function generateProductSkuCandidate(
+  productName: string,
+  categoryName?: string,
+  subCategoryName?: string
+): string {
+  const seg = (val: string | undefined, len: number) =>
+    (val || '')
       .trim()
       .toUpperCase()
       .replace(/[^A-Z0-9]+/g, '')
       .slice(0, len);
-  const parts = [seg(mainName, 4), seg(subName, 4), seg(variantSize, 5)].filter(Boolean);
+  const parts = [seg(categoryName, 4), seg(subCategoryName, 4), seg(productName, 5)].filter(Boolean);
   const suffix = Math.random().toString(36).slice(2, 5).toUpperCase();
   return `${parts.length > 0 ? parts.join('-') : 'SKU'}-${suffix}`;
 }
 
-export interface AggregatedVariantStats {
-  variantCount: number;
+export interface AggregatedCategoryStats {
+  productCount: number;
   totalStock: number;
   totalAdded: number;
   totalSold: number;
@@ -180,10 +190,10 @@ export interface AggregatedVariantStats {
   worstStatus: StockStatus;
 }
 
-export function formatStockByUnitSummary(variants: Product[]): string {
-  if (variants.length === 0) return '0';
+export function formatStockByUnitSummary(items: Product[]): string {
+  if (items.length === 0) return '0';
   const unitMap = new Map<string, number>();
-  for (const v of variants) {
+  for (const v of items) {
     const u = (v.default_unit || 'Piece').trim();
     unitMap.set(u, Math.round(((unitMap.get(u) || 0) + Number(v.available_stock ?? 0)) * 1000) / 1000);
   }
@@ -194,7 +204,7 @@ export function formatStockByUnitSummary(variants: Product[]): string {
   return entries.map(([u, q]) => `${formatStockQty(q)} ${u}`).join(' • ');
 }
 
-export function aggregateVariantStats(variants: Product[]): AggregatedVariantStats {
+export function aggregateCategoryStats(items: Product[]): AggregatedCategoryStats {
   let totalStock = 0;
   let totalAdded = 0;
   let totalSold = 0;
@@ -209,7 +219,7 @@ export function aggregateVariantStats(variants: Product[]): AggregatedVariantSta
   };
   let worstStatus: StockStatus = 'in_stock';
 
-  for (const v of variants) {
+  for (const v of items) {
     totalStock += Number(v.available_stock ?? 0);
     totalAdded += Number(v.total_added ?? 0);
     totalSold += Number(v.total_sold ?? 0);
@@ -229,25 +239,24 @@ export function aggregateVariantStats(variants: Product[]): AggregatedVariantSta
   }
 
   return {
-    variantCount: variants.length,
+    productCount: items.length,
     totalStock: Math.round(totalStock * 1000) / 1000,
     totalAdded: Math.round(totalAdded * 1000) / 1000,
     totalSold: Math.round(totalSold * 1000) / 1000,
     totalStockValue: hasValuation ? Math.round(totalStockValue * 100) / 100 : null,
-    stockByUnitLabel: formatStockByUnitSummary(variants),
+    stockByUnitLabel: formatStockByUnitSummary(items),
     worstStatus,
   };
 }
 
-export function filterMatchingProductVariants(products: Product[], rawQuery: string): Product[] {
+export function filterMatchingProducts(products: Product[], rawQuery: string): Product[] {
   const q = rawQuery.trim().toLowerCase();
   if (!q) return [];
   return products.filter(
     (p) =>
       p.name.toLowerCase().includes(q) ||
-      Boolean(p.main_product_name && p.main_product_name.toLowerCase().includes(q)) ||
-      Boolean(p.sub_product_name && p.sub_product_name.toLowerCase().includes(q)) ||
-      Boolean(p.variant_size && p.variant_size.toLowerCase().includes(q)) ||
+      Boolean(p.category_name && p.category_name.toLowerCase().includes(q)) ||
+      Boolean(p.sub_category_name && p.sub_category_name.toLowerCase().includes(q)) ||
       Boolean(p.sku && p.sku.toLowerCase().includes(q)) ||
       Boolean(p.barcode && p.barcode.toLowerCase().includes(q))
   );

@@ -722,11 +722,16 @@ export function buildProductsPageExportSpec(params: {
     }
   >();
 
-  // Seed catalog items first so catalog names, pricing & stock stats are canonical
+  // Seed catalog items first keyed by canonical product ID so shared leaf names
+  // across different categories/sub-categories never collapse into one row
   const catalogById = new Map<string, string>();
-  for (const p of catalogProducts) {
-    const key = p.name.trim().toLowerCase();
-    catalogById.set(p.id, key);
+  for (const p of catalogProducts as Array<any>) {
+    const label = [p.category_name, p.sub_category_name, p.name]
+      .filter((part) => typeof part === 'string' && part.trim().length > 0)
+      .map((part) => part.trim())
+      .join(' - ') || p.name.trim();
+    const key = p.id ? `id:${p.id}` : `name:${label.toLowerCase()}`;
+    if (p.id) catalogById.set(p.id, key);
     if (!aggMap.has(key)) {
       const avail = Number(p.available_stock ?? 0);
       const minAlert = Number(p.min_stock_alert ?? 0);
@@ -746,7 +751,7 @@ export function buildProductsPageExportSpec(params: {
           : null;
       const stCode = getProductStockStatus({ available_stock: avail, min_stock_alert: minAlert });
       aggMap.set(key, {
-        name: p.name.trim(),
+        name: label,
         qty: 0,
         value: 0,
         billIds: new Set(),
@@ -766,7 +771,7 @@ export function buildProductsPageExportSpec(params: {
 
   for (const item of completedBillItems) {
     const idKey = item.product_id ? catalogById.get(item.product_id) : undefined;
-    const normKey = idKey || item.product_name.trim().toLowerCase();
+    const normKey = idKey || `name:${item.product_name.trim().toLowerCase()}`;
     let cur = aggMap.get(normKey);
     if (!cur) {
       cur = {

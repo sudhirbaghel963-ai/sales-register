@@ -2,11 +2,12 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { Product } from '../types';
 import {
-  aggregateVariantStats,
-  filterMatchingProductVariants,
+  aggregateCategoryStats,
+  filterMatchingProducts,
+  formatProductBillLabel,
+  formatProductCategoryPath,
   formatStockByUnitSummary,
-  formatVariantDisplayName,
-  generateVariantSkuCandidate,
+  generateProductSkuCandidate,
 } from '../utils/inventoryUtils';
 
 let passed = 0;
@@ -27,30 +28,50 @@ function readRepoFile(relPath: string): string {
 }
 
 function runUnitTests() {
-  console.log('\n=== 1. NESTED PRODUCT HIERARCHY UTILITY UNIT TESTS ===');
+  console.log('\n=== 1. CATEGORY & SUB-CATEGORY UTILITY UNIT TESTS ===');
 
   assert(
-    formatVariantDisplayName('Wire', 'Ligend Wire', '1.5 mm') === 'Wire - Ligend Wire - 1.5 mm',
-    'Formats canonical 3-level display name cleanly'
+    formatProductBillLabel({
+      name: '1.5 mm',
+      category_name: 'Wire',
+      sub_category_name: 'Ligend Wire',
+    }) === 'Wire - Ligend Wire - 1.5 mm',
+    'Formats Sub-Category product bill label cleanly'
   );
 
-  const sku = generateVariantSkuCandidate('Wire', 'Ligend Wire', '1.5 mm');
+  assert(
+    formatProductBillLabel({
+      name: '6A Switch',
+      category_name: 'Switches',
+      sub_category_name: null,
+    }) === 'Switches - 6A Switch',
+    'Formats Direct Category product bill label cleanly'
+  );
+
+  assert(
+    formatProductCategoryPath({
+      category_name: 'Wire',
+      sub_category_name: 'Polycab',
+    }) === 'Wire → Polycab',
+    'Formats category -> sub-category breadcrumb path cleanly'
+  );
+
+  const sku = generateProductSkuCandidate('1.5 mm', 'Wire', 'Ligend Wire');
   assert(
     sku.startsWith('WIRE-LIGE-15MM-') && sku.length >= 16,
     'Generates clean readable SKU candidate',
     sku
   );
 
-  const sampleVariants: Product[] = [
+  const sampleProducts: Product[] = [
     {
-      id: 'v1',
-      name: 'Wire - Ligend Wire - 0.75 mm',
+      id: 'p1',
+      name: '0.75 mm',
       default_unit: 'Meter',
-      main_product_id: 'm1',
-      main_product_name: 'Wire',
-      sub_product_id: 's1',
-      sub_product_name: 'Ligend Wire',
-      variant_size: '0.75 mm',
+      category_id: 'c1',
+      category_name: 'Wire',
+      sub_category_id: 'sc1',
+      sub_category_name: 'Ligend Wire',
       sku: 'WIRE-LIGE-075',
       available_stock: 150,
       min_stock_alert: 20,
@@ -61,14 +82,13 @@ function runUnitTests() {
       stock_value: 1500,
     },
     {
-      id: 'v2',
-      name: 'Wire - Ligend Wire - 1.5 mm',
+      id: 'p2',
+      name: '1.5 mm',
       default_unit: 'Meter',
-      main_product_id: 'm1',
-      main_product_name: 'Wire',
-      sub_product_id: 's1',
-      sub_product_name: 'Ligend Wire',
-      variant_size: '1.5 mm',
+      category_id: 'c1',
+      category_name: 'Wire',
+      sub_category_id: 'sc1',
+      sub_category_name: 'Ligend Wire',
       sku: 'WIRE-LIGE-150',
       available_stock: 15,
       min_stock_alert: 20,
@@ -79,15 +99,14 @@ function runUnitTests() {
       stock_value: 300,
     },
     {
-      id: 'v3',
-      name: 'Wire - Polycab - 2.5 mm',
+      id: 'p3',
+      name: '1.5 mm',
       default_unit: 'Coil',
-      main_product_id: 'm1',
-      main_product_name: 'Wire',
-      sub_product_id: 's2',
-      sub_product_name: 'Polycab',
-      variant_size: '2.5 mm',
-      sku: 'WIRE-POLY-250',
+      category_id: 'c1',
+      category_name: 'Wire',
+      sub_category_id: 'sc2',
+      sub_category_name: 'Polycab',
+      sku: 'WIRE-POLY-150',
       available_stock: 8,
       min_stock_alert: 5,
       purchase_price: 1200,
@@ -96,97 +115,121 @@ function runUnitTests() {
       total_sold: 2,
       stock_value: 9600,
     },
+    {
+      id: 'p4',
+      name: '6A Switch',
+      default_unit: 'Piece',
+      category_id: 'c2',
+      category_name: 'Switches',
+      sub_category_id: null,
+      sub_category_name: null,
+      sku: 'SWIT-6A',
+      available_stock: 40,
+      min_stock_alert: 10,
+      purchase_price: 18,
+      selling_price: 30,
+      total_added: 60,
+      total_sold: 20,
+      stock_value: 720,
+    },
   ];
 
-  const stats = aggregateVariantStats(sampleVariants);
-  assert(stats.variantCount === 3, 'Counts total variants across sub-products');
-  assert(stats.totalStock === 173, 'Computes total numeric stock across sub-products');
-  assert(stats.totalAdded === 310, 'Aggregates total stock added across variants');
-  assert(stats.totalSold === 137, 'Aggregates total sold across variants');
-  assert(stats.totalStockValue === 11400, 'Aggregates stock valuation across variants');
-  assert(stats.worstStatus === 'low_stock', 'Computes worst stock status correctly across children');
+  const wireStats = aggregateCategoryStats(sampleProducts.slice(0, 3));
+  assert(wireStats.productCount === 3, 'Counts total products across sub-categories');
+  assert(wireStats.totalStock === 173, 'Computes total numeric stock across sub-categories');
+  assert(wireStats.totalAdded === 310, 'Aggregates total stock added');
+  assert(wireStats.totalSold === 137, 'Aggregates total sold');
+  assert(wireStats.totalStockValue === 11400, 'Aggregates stock valuation');
+  assert(wireStats.worstStatus === 'low_stock', 'Computes worst stock status across children');
   assert(
-    stats.stockByUnitLabel === '165 Meter • 8 Coil',
+    wireStats.stockByUnitLabel === '165 Meter • 8 Coil',
     'Formats mixed-unit stock summary accurately',
-    stats.stockByUnitLabel
+    wireStats.stockByUnitLabel
   );
   assert(
-    formatStockByUnitSummary(sampleVariants.slice(0, 2)) === '165 Meter',
+    formatStockByUnitSummary(sampleProducts.slice(0, 2)) === '165 Meter',
     'Formats single-unit stock summary cleanly'
   );
 
   assert(
-    filterMatchingProductVariants(sampleVariants, 'WIRE-POLY-250').length === 1 &&
-      filterMatchingProductVariants(sampleVariants, 'WIRE-POLY-250')[0].id === 'v3',
-    'Variant search matches SKU codes'
+    filterMatchingProducts(sampleProducts, 'WIRE-POLY-150').length === 1 &&
+      filterMatchingProducts(sampleProducts, 'WIRE-POLY-150')[0].id === 'p3',
+    'Product search matches SKU codes'
   );
   assert(
-    filterMatchingProductVariants(sampleVariants, 'Ligend').length === 2,
-    'Variant search matches Sub-Product / Brand names'
+    filterMatchingProducts(sampleProducts, 'Ligend').length === 2,
+    'Product search matches Sub-Category names'
   );
   assert(
-    filterMatchingProductVariants(sampleVariants, '1.5 mm').length === 1,
-    'Variant search matches Variant Size labels'
+    filterMatchingProducts(sampleProducts, 'Switches').length === 1 &&
+      filterMatchingProducts(sampleProducts, 'Switches')[0].id === 'p4',
+    'Product search matches Category names for direct products'
   );
 }
 
 function runSchemaAndSecurityChecks() {
   console.log('\n=== 2. MIGRATION, RLS & SALES OPERATOR ISOLATION CHECKS ===');
 
-  const sql = readRepoFile('supabase/migrations/20261231190000_nested_product_hierarchy.sql');
+  const sql = readRepoFile(
+    'supabase/migrations/20261231200000_category_optional_subcategory_products.sql'
+  );
 
   assert(
-    sql.includes('CREATE TABLE IF NOT EXISTS public.main_products') &&
-      sql.includes('CREATE TABLE IF NOT EXISTS public.sub_products'),
-    'Migration creates main_products and sub_products tables safely'
+    sql.includes('CREATE TABLE IF NOT EXISTS public.categories') &&
+      sql.includes('CREATE TABLE IF NOT EXISTS public.sub_categories'),
+    'Migration creates categories and sub_categories tables safely'
   );
   assert(
-    sql.includes('ADD COLUMN IF NOT EXISTS main_product_id UUID') &&
-      sql.includes('ADD COLUMN IF NOT EXISTS sub_product_id UUID') &&
-      sql.includes('ADD COLUMN IF NOT EXISTS variant_size TEXT') &&
-      sql.includes('ADD COLUMN IF NOT EXISTS sku TEXT'),
-    'Migration extends public.products with parent FKs, variant_size, and sku without dropping data'
+    sql.includes('ADD COLUMN IF NOT EXISTS category_id UUID') &&
+      sql.includes('ADD COLUMN IF NOT EXISTS sub_category_id UUID') &&
+      sql.includes('products_sub_category_category_fkey'),
+    'Migration extends public.products with category_id, nullable sub_category_id, and composite FK'
   );
   assert(
-    sql.includes('CREATE POLICY "main_products_select_staff"') &&
-      sql.includes('CREATE POLICY "sub_products_select_staff"') &&
+    sql.includes('CREATE POLICY "categories_select_staff"') &&
+      sql.includes('CREATE POLICY "sub_categories_select_staff"') &&
       sql.includes('USING (is_admin_or_partner())'),
-    'RLS restricts direct SELECT/INSERT/UPDATE on main_products and sub_products to Admin/Partner'
+    'RLS restricts direct SELECT/INSERT/UPDATE on categories and sub_categories to Admin/Partner'
   );
 
-  // Extract rpc_pos_get_hierarchy and rpc_pos_lookup_products SQL bodies (excluding comments)
   const posLookupStart = sql.indexOf('CREATE FUNCTION public.rpc_pos_lookup_products');
-  const posHierStart = sql.indexOf('CREATE OR REPLACE FUNCTION public.rpc_pos_get_hierarchy');
+  const posCatalogStart = sql.indexOf('CREATE OR REPLACE FUNCTION public.rpc_pos_get_category_catalog');
   const invStatsStart = sql.indexOf('CREATE FUNCTION public.rpc_inventory_get_products_with_stats');
 
   const stripComments = (s: string) => s.replace(/--.*$/gm, '');
-  const posLookupBlock = stripComments(sql.slice(posLookupStart, posHierStart));
-  const posHierBlock = stripComments(sql.slice(posHierStart, invStatsStart));
+  const posLookupBlock = stripComments(sql.slice(posLookupStart, posCatalogStart));
+  const posCatalogBlock = stripComments(sql.slice(posCatalogStart, invStatsStart));
 
   assert(
-    !posLookupBlock.includes('purchase_price') && !posHierBlock.includes('purchase_price'),
-    'POS hierarchy and lookup RPCs strictly omit purchase_price for Sales Operator isolation'
+    !posLookupBlock.includes('purchase_price') && !posCatalogBlock.includes('purchase_price'),
+    'POS category catalog and lookup RPCs strictly omit purchase_price for Sales Operator isolation'
   );
 
-  // Check UI integrates 3-step selector in both POS and EditBillModal without direct purchase_price selection in POS
   const posFile = readRepoFile('src/components/billing/NewBillPOS.tsx');
   const editFile = readRepoFile('src/components/register/EditBillModal.tsx');
+  const productsFile = readRepoFile('src/components/products/ProductsScreen.tsx');
   assert(
-    posFile.includes('PosVariantCascadeSelector') && posFile.includes('getPosHierarchy'),
-    'NewBillPOS integrates 3-level Main -> Sub -> Variant selection via scoped POS hierarchy'
+    posFile.includes('PosCategoryCascadeSelector') && posFile.includes('getPosCategoryCatalog'),
+    'NewBillPOS integrates Category -> Optional Sub-Category -> Product selector'
   );
   assert(
-    editFile.includes('PosVariantCascadeSelector') && editFile.includes('getPosHierarchy'),
-    'EditBillModal integrates 3-level Main -> Sub -> Variant selection'
+    editFile.includes('PosCategoryCascadeSelector') && editFile.includes('getPosCategoryCatalog'),
+    'EditBillModal integrates Category -> Optional Sub-Category -> Product selector'
   );
   assert(
     !posFile.includes('purchase_price') && !editFile.includes('purchase_price'),
     'POS Billing and Edit Bill components never reference purchase_price'
+  );
+  assert(
+    !posFile.includes('MainProduct') &&
+      !editFile.includes('MainProduct') &&
+      !productsFile.includes('MainProduct'),
+    'All old Main Product / Sub Product references removed from active UI components'
   );
 }
 
 runUnitTests();
 runSchemaAndSecurityChecks();
 
-console.log(`\n=== NESTED HIERARCHY TESTS: ${passed} Passed, ${failed} Failed ===`);
+console.log(`\n=== CATEGORY HIERARCHY TESTS: ${passed} Passed, ${failed} Failed ===`);
 if (failed > 0) process.exit(1);

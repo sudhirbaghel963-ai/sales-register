@@ -1,5 +1,5 @@
 import { supabase } from './supabase';
-import type { Customer, MainProduct, Product, ProductHierarchyCatalog, ShopSettings, SubProduct } from '../types';
+import type { Category, CategoryCatalog, Customer, Product, ShopSettings, SubCategory } from '../types';
 
 export type CacheScope = 'bills' | 'ledger' | 'customers' | 'products' | 'inventory' | 'settings' | 'all';
 export type CacheInvalidationReason =
@@ -27,8 +27,8 @@ let settingsInflight: Promise<ShopSettings | null> | null = null;
 let productsCache: CacheEntry<Product[]> | null = null;
 let productsInflight: Promise<Product[]> | null = null;
 
-let posHierarchyCache: CacheEntry<ProductHierarchyCatalog> | null = null;
-let posHierarchyInflight: Promise<ProductHierarchyCatalog> | null = null;
+let posCategoryCache: CacheEntry<CategoryCatalog> | null = null;
+let posCategoryInflight: Promise<CategoryCatalog> | null = null;
 
 let customersBalCache: CacheEntry<Customer[]> | null = null;
 let customersBalInflight: Promise<Customer[]> | null = null;
@@ -59,8 +59,8 @@ export function clearAllAppCaches(): void {
   settingsInflight = null;
   productsCache = null;
   productsInflight = null;
-  posHierarchyCache = null;
-  posHierarchyInflight = null;
+  posCategoryCache = null;
+  posCategoryInflight = null;
   customersBalCache = null;
   customersBalInflight = null;
   analyticsCache = null;
@@ -75,7 +75,7 @@ export function emitCacheInvalidation(reason: CacheInvalidationReason): void {
       customersBalCache = null;
       analyticsCache = null;
       productsCache = null;
-      posHierarchyCache = null;
+      posCategoryCache = null;
       scopes.add('bills');
       scopes.add('ledger');
       scopes.add('customers');
@@ -96,7 +96,7 @@ export function emitCacheInvalidation(reason: CacheInvalidationReason): void {
     case 'product_mutated':
     case 'inventory_mutated':
       productsCache = null;
-      posHierarchyCache = null;
+      posCategoryCache = null;
       scopes.add('products');
       scopes.add('inventory');
       break;
@@ -170,7 +170,7 @@ export async function getProductsCatalog(forceRefresh = false): Promise<Product[
       const { data, error } = await supabase
         .from('products')
         .select(
-          'id, name, default_unit, barcode, sku, main_product_id, sub_product_id, variant_size, available_stock, min_stock_alert, purchase_price, selling_price, is_active, created_at, updated_at, main_product:main_products(name), sub_product:sub_products(name)'
+          'id, name, default_unit, barcode, sku, category_id, sub_category_id, available_stock, min_stock_alert, purchase_price, selling_price, is_active, created_at, updated_at, category:categories(name), sub_category:sub_categories(name)'
         )
         .eq('is_active', true)
         .order('name');
@@ -179,11 +179,10 @@ export async function getProductsCatalog(forceRefresh = false): Promise<Product[
       const result: Product[] = (data || []).map((p: any) => ({
         ...p,
         sku: p.sku ?? p.barcode ?? null,
-        main_product_id: p.main_product_id ?? null,
-        main_product_name: p.main_product?.name ?? null,
-        sub_product_id: p.sub_product_id ?? null,
-        sub_product_name: p.sub_product?.name ?? null,
-        variant_size: p.variant_size ?? null,
+        category_id: p.category_id ?? null,
+        category_name: p.category?.name ?? null,
+        sub_category_id: p.sub_category_id ?? null,
+        sub_category_name: p.sub_category?.name ?? null,
         available_stock: Number(p.available_stock ?? 0),
         min_stock_alert: Number(p.min_stock_alert ?? 0),
         purchase_price: p.purchase_price !== null && p.purchase_price !== undefined ? Number(p.purchase_price) : null,
@@ -261,7 +260,7 @@ export async function getPosCustomersLookup(query = '', limit = 50): Promise<Cus
 }
 
 /**
- * Minimal POS Product Lookup via scoped RPC (id, hierarchy metadata, name, default_unit, available_stock, selling_price).
+ * Minimal POS Product Lookup via scoped RPC (id, category metadata, name, default_unit, available_stock, selling_price).
  * Strictly omits purchase_price, supplier info, min_stock_alert, and movement history.
  */
 export async function getPosProductsLookup(query = '', limit = 200): Promise<Product[]> {
@@ -278,22 +277,20 @@ export async function getPosProductsLookup(query = '', limit = 200): Promise<Pro
       default_unit: string;
       available_stock?: number;
       selling_price?: number | null;
-      main_product_id?: string | null;
-      main_product_name?: string | null;
-      sub_product_id?: string | null;
-      sub_product_name?: string | null;
-      variant_size?: string | null;
+      category_id?: string | null;
+      category_name?: string | null;
+      sub_category_id?: string | null;
+      sub_category_name?: string | null;
       sku?: string | null;
     }>) || []
   ).map((p) => ({
     id: p.id,
     name: p.name,
     default_unit: p.default_unit || 'Piece',
-    main_product_id: p.main_product_id ?? null,
-    main_product_name: p.main_product_name ?? null,
-    sub_product_id: p.sub_product_id ?? null,
-    sub_product_name: p.sub_product_name ?? null,
-    variant_size: p.variant_size ?? null,
+    category_id: p.category_id ?? null,
+    category_name: p.category_name ?? null,
+    sub_category_id: p.sub_category_id ?? null,
+    sub_category_name: p.sub_category_name ?? null,
     sku: p.sku ?? null,
     available_stock: Number(p.available_stock ?? 0),
     selling_price:
@@ -304,25 +301,26 @@ export async function getPosProductsLookup(query = '', limit = 200): Promise<Pro
 }
 
 /**
- * Full 3-level POS product hierarchy via scoped RPC (active items only, omits purchase_price).
+ * Full Category -> Optional Sub-Category -> Product catalog for POS & Bill Editing.
+ * Active items only; omits purchase_price and stock_value.
  */
-export async function getPosHierarchy(forceRefresh = false): Promise<ProductHierarchyCatalog> {
-  if (!forceRefresh && isFresh(posHierarchyCache, PRODUCTS_TTL_MS)) {
-    return posHierarchyCache.data;
+export async function getPosCategoryCatalog(forceRefresh = false): Promise<CategoryCatalog> {
+  if (!forceRefresh && isFresh(posCategoryCache, PRODUCTS_TTL_MS)) {
+    return posCategoryCache.data;
   }
-  if (!forceRefresh && posHierarchyInflight) {
-    return posHierarchyInflight;
+  if (!forceRefresh && posCategoryInflight) {
+    return posCategoryInflight;
   }
 
-  posHierarchyInflight = (async () => {
+  posCategoryInflight = (async () => {
     try {
-      const { data, error } = await supabase.rpc('rpc_pos_get_hierarchy');
+      const { data, error } = await supabase.rpc('rpc_pos_get_category_catalog');
       if (error) throw error;
       const raw = (data as any) || {};
-      const result: ProductHierarchyCatalog = {
-        main_products: (raw.main_products || []) as MainProduct[],
-        sub_products: (raw.sub_products || []) as SubProduct[],
-        variants: ((raw.variants || []) as any[]).map((p) => ({
+      const result: CategoryCatalog = {
+        categories: (raw.categories || []) as Category[],
+        sub_categories: (raw.sub_categories || []) as SubCategory[],
+        products: ((raw.products || []) as any[]).map((p) => ({
           ...p,
           available_stock: Number(p.available_stock ?? 0),
           selling_price:
@@ -331,14 +329,14 @@ export async function getPosHierarchy(forceRefresh = false): Promise<ProductHier
               : null,
         })),
       };
-      posHierarchyCache = { data: result, timestamp: Date.now() };
+      posCategoryCache = { data: result, timestamp: Date.now() };
       return result;
     } finally {
-      posHierarchyInflight = null;
+      posCategoryInflight = null;
     }
   })();
 
-  return posHierarchyInflight;
+  return posCategoryInflight;
 }
 
 /**
@@ -355,11 +353,10 @@ export async function getProductsWithInventoryStats(): Promise<Product[]> {
     default_unit: p.default_unit || 'Piece',
     barcode: p.barcode ?? null,
     sku: p.sku ?? p.barcode ?? null,
-    main_product_id: p.main_product_id ?? null,
-    main_product_name: p.main_product_name ?? null,
-    sub_product_id: p.sub_product_id ?? null,
-    sub_product_name: p.sub_product_name ?? null,
-    variant_size: p.variant_size ?? null,
+    category_id: p.category_id ?? null,
+    category_name: p.category_name ?? null,
+    sub_category_id: p.sub_category_id ?? null,
+    sub_category_name: p.sub_category_name ?? null,
     available_stock: Number(p.available_stock ?? 0),
     min_stock_alert: Number(p.min_stock_alert ?? 0),
     purchase_price:
@@ -383,26 +380,25 @@ export async function getProductsWithInventoryStats(): Promise<Product[]> {
 }
 
 /**
- * Authoritative 3-level Hierarchy Catalog loader (Admin & Partner only).
+ * Authoritative Category -> Optional Sub-Category -> Product Catalog loader (Admin & Partner only).
  */
-export async function getHierarchyCatalog(): Promise<ProductHierarchyCatalog> {
-  const { data, error } = await supabase.rpc('rpc_inventory_get_hierarchy_catalog');
+export async function getCategoryCatalog(): Promise<CategoryCatalog> {
+  const { data, error } = await supabase.rpc('rpc_inventory_get_category_catalog');
   if (error) throw error;
 
   const raw = (data as any) || {};
   return {
-    main_products: (raw.main_products || []) as MainProduct[],
-    sub_products: (raw.sub_products || []) as SubProduct[],
-    variants: ((raw.variants || []) as any[]).map((p) => ({
+    categories: (raw.categories || []) as Category[],
+    sub_categories: (raw.sub_categories || []) as SubCategory[],
+    products: ((raw.products || []) as any[]).map((p) => ({
       ...p,
       default_unit: p.default_unit || 'Piece',
       barcode: p.barcode ?? null,
       sku: p.sku ?? p.barcode ?? null,
-      main_product_id: p.main_product_id ?? null,
-      main_product_name: p.main_product_name ?? null,
-      sub_product_id: p.sub_product_id ?? null,
-      sub_product_name: p.sub_product_name ?? null,
-      variant_size: p.variant_size ?? null,
+      category_id: p.category_id ?? null,
+      category_name: p.category_name ?? null,
+      sub_category_id: p.sub_category_id ?? null,
+      sub_category_name: p.sub_category_name ?? null,
       available_stock: Number(p.available_stock ?? 0),
       min_stock_alert: Number(p.min_stock_alert ?? 0),
       purchase_price:

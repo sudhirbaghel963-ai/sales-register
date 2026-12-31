@@ -1,32 +1,26 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
-import { getHierarchyCatalog, subscribeCacheInvalidation } from '../../lib/appCache';
-import type { MainProduct, Product, StockStatus, SubProduct } from '../../types';
+import { getCategoryCatalog, subscribeCacheInvalidation } from '../../lib/appCache';
+import type { Category, Product, StockStatus, SubCategory } from '../../types';
 import { ExportExcelControl } from '../common/ExportExcelControl';
 import {
-  aggregateVariantStats,
+  aggregateCategoryStats,
   formatStockQty,
   getProductStockStatus,
   getStockStatusMeta,
 } from '../../utils/inventoryUtils';
-import type { DeleteTarget } from './HierarchyItemModals';
+import type { DeleteCategoryTarget } from './HierarchyItemModals';
 
 const ProductModal = lazy(() =>
   import('./ProductModal').then((m) => ({ default: m.ProductModal }))
 );
-const ProductHierarchyWizardModal = lazy(() =>
-  import('./ProductHierarchyWizardModal').then((m) => ({ default: m.ProductHierarchyWizardModal }))
+const CategoryFormModal = lazy(() =>
+  import('./HierarchyItemModals').then((m) => ({ default: m.CategoryFormModal }))
 );
-const MainProductFormModal = lazy(() =>
-  import('./HierarchyItemModals').then((m) => ({ default: m.MainProductFormModal }))
+const SubCategoryFormModal = lazy(() =>
+  import('./HierarchyItemModals').then((m) => ({ default: m.SubCategoryFormModal }))
 );
-const SubProductFormModal = lazy(() =>
-  import('./HierarchyItemModals').then((m) => ({ default: m.SubProductFormModal }))
-);
-const VariantFormModal = lazy(() =>
-  import('./HierarchyItemModals').then((m) => ({ default: m.VariantFormModal }))
-);
-const DeleteHierarchyConfirmModal = lazy(() =>
-  import('./HierarchyItemModals').then((m) => ({ default: m.DeleteHierarchyConfirmModal }))
+const DeleteCategoryConfirmModal = lazy(() =>
+  import('./HierarchyItemModals').then((m) => ({ default: m.DeleteCategoryConfirmModal }))
 );
 const StockInwardModal = lazy(() =>
   import('./StockInwardModal').then((m) => ({ default: m.StockInwardModal }))
@@ -56,8 +50,8 @@ const formatCurrencyINR = (val: number | null | undefined) => {
 };
 
 export const ProductsScreen: React.FC<ProductsScreenProps> = ({ isActive = true }) => {
-  const [mainProducts, setMainProducts] = useState<MainProduct[]>([]);
-  const [subProducts, setSubProducts] = useState<SubProduct[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [subCategories, setSubCategories] = useState<SubCategory[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -66,33 +60,28 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({ isActive = true 
   const [activeSubTab, setActiveSubTab] = useState<'catalog' | 'movements'>('catalog');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | StockStatus>('all');
-  const [expandedMainIds, setExpandedMainIds] = useState<Set<string>>(() => new Set());
-  const [expandedSubIds, setExpandedSubIds] = useState<Set<string>>(() => new Set());
-  const [standaloneExpanded, setStandaloneExpanded] = useState(true);
+  const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const [expandedCategoryIds, setExpandedCategoryIds] = useState<Set<string>>(() => new Set());
+  const [expandedSubCategoryIds, setExpandedSubCategoryIds] = useState<Set<string>>(() => new Set());
+  const [uncategorizedExpanded, setUncategorizedExpanded] = useState(true);
 
   // Modals State
-  const [isWizardOpen, setIsWizardOpen] = useState(false);
-  const [wizardInitialMain, setWizardInitialMain] = useState<MainProduct | null>(null);
-  const [mainModalState, setMainModalState] = useState<{
+  const [categoryModalState, setCategoryModalState] = useState<{
     open: boolean;
-    mainProduct?: MainProduct | null;
+    category?: Category | null;
   }>({ open: false });
-  const [subModalState, setSubModalState] = useState<{
+  const [subCategoryModalState, setSubCategoryModalState] = useState<{
     open: boolean;
-    mainProductId?: string;
-    subProduct?: SubProduct | null;
+    categoryId?: string;
+    subCategory?: SubCategory | null;
   }>({ open: false });
-  const [variantModalState, setVariantModalState] = useState<{
+  const [productModalState, setProductModalState] = useState<{
     open: boolean;
-    mainProductId?: string;
-    subProductId?: string;
-    variant?: Product | null;
+    initialCategoryId?: string | null;
+    initialSubCategoryId?: string | null;
+    productToEdit?: Product | null;
   }>({ open: false });
-  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
-
-  // Legacy single-item edit modal for unassigned standalone products
-  const [isProductModalOpen, setIsProductModalOpen] = useState(false);
-  const [productToEdit, setProductToEdit] = useState<Product | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DeleteCategoryTarget | null>(null);
 
   const [isStockInOpen, setIsStockInOpen] = useState(false);
   const [isAdjustModalOpen, setIsAdjustModalOpen] = useState(false);
@@ -109,23 +98,24 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({ isActive = true 
       setError(null);
       needsRefreshRef.current = false;
 
-      const data = await getHierarchyCatalog();
-      setMainProducts(data.main_products);
-      setSubProducts(data.sub_products);
-      setProducts(data.variants);
-      // Auto-expand Main Products & Sub-Products so hierarchy and sub-products are immediately visible
-      setExpandedMainIds((prev) => {
+      const data = await getCategoryCatalog();
+      setCategories(data.categories);
+      setSubCategories(data.sub_categories);
+      setProducts(data.products);
+
+      // Expand categories and sub-categories by default so hierarchy is clear immediately
+      setExpandedCategoryIds((prev) => {
         const next = new Set(prev);
-        data.main_products.forEach((m) => next.add(m.id));
+        data.categories.forEach((c) => next.add(c.id));
         return next;
       });
-      setExpandedSubIds((prev) => {
+      setExpandedSubCategoryIds((prev) => {
         const next = new Set(prev);
-        data.sub_products.forEach((s) => next.add(s.id));
+        data.sub_categories.forEach((sc) => next.add(sc.id));
         return next;
       });
     } catch (err: any) {
-      console.error('Failed to load nested product hierarchy:', err);
+      console.error('Failed to load category catalog:', err);
       setError(err.message || 'Failed to load products.');
     } finally {
       setLoading(false);
@@ -154,7 +144,7 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({ isActive = true 
     }
   }, [isActive, loadProducts]);
 
-  // Inventory Summary Metrics across all final variants / standalone products
+  // Inventory Summary Metrics
   const summary = useMemo(() => {
     let totalStockUnits = 0;
     let totalStockValue = 0;
@@ -177,8 +167,9 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({ isActive = true 
     });
 
     return {
-      totalMainProducts: mainProducts.length,
-      totalVariants: products.length,
+      totalCategories: categories.length,
+      totalSubCategories: subCategories.length,
+      totalProducts: products.length,
       totalStockUnits: Math.round(totalStockUnits * 1000) / 1000,
       totalStockValue: Math.round(totalStockValue * 100) / 100,
       inStockCount,
@@ -186,24 +177,35 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({ isActive = true 
       outOfStockCount,
       negativeStockCount,
     };
-  }, [products, mainProducts.length]);
+  }, [products, categories.length, subCategories.length]);
 
   const alertCount = summary.lowStockCount + summary.outOfStockCount + summary.negativeStockCount;
 
-  const isFiltering = Boolean(searchQuery.trim() || statusFilter !== 'all');
+  const isFiltering = Boolean(
+    searchQuery.trim() || statusFilter !== 'all' || categoryFilter !== 'all'
+  );
 
-  const matchesVariantFilter = useCallback(
+  const matchesProductFilter = useCallback(
     (p: Product) => {
       if (statusFilter !== 'all' && getProductStockStatus(p) !== statusFilter) {
+        return false;
+      }
+      if (categoryFilter === '__uncategorized__' && p.category_id) {
+        return false;
+      }
+      if (
+        categoryFilter !== 'all' &&
+        categoryFilter !== '__uncategorized__' &&
+        p.category_id !== categoryFilter
+      ) {
         return false;
       }
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
         return (
           p.name.toLowerCase().includes(q) ||
-          Boolean(p.main_product_name && p.main_product_name.toLowerCase().includes(q)) ||
-          Boolean(p.sub_product_name && p.sub_product_name.toLowerCase().includes(q)) ||
-          Boolean(p.variant_size && p.variant_size.toLowerCase().includes(q)) ||
+          Boolean(p.category_name && p.category_name.toLowerCase().includes(q)) ||
+          Boolean(p.sub_category_name && p.sub_category_name.toLowerCase().includes(q)) ||
           Boolean(p.sku && p.sku.toLowerCase().includes(q)) ||
           Boolean(p.barcode && p.barcode.toLowerCase().includes(q)) ||
           Boolean(p.default_unit && p.default_unit.toLowerCase().includes(q))
@@ -211,65 +213,91 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({ isActive = true 
       }
       return true;
     },
-    [searchQuery, statusFilter]
+    [searchQuery, statusFilter, categoryFilter]
   );
 
-  // Build hierarchical tree structure with aggregated stocks & filter awareness
-  const hierarchyTree = useMemo(() => {
+  // Build flexible Category -> (Optional Sub-Categories + Direct Products) tree
+  const categoryTree = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
 
-    return mainProducts
-      .map((mp) => {
-        const mainNameMatches = Boolean(q) && mp.name.toLowerCase().includes(q) && statusFilter === 'all';
-        const childSubs = subProducts.filter((sp) => sp.main_product_id === mp.id);
+    return categories
+      .filter((cat) => categoryFilter === 'all' || categoryFilter === cat.id)
+      .map((cat) => {
+        const categoryNameMatches =
+          Boolean(q) && cat.name.toLowerCase().includes(q) && statusFilter === 'all';
+        const childSubs = subCategories.filter((sc) => sc.category_id === cat.id);
 
         const mappedSubs = childSubs
-          .map((sp) => {
-            const subNameMatches = Boolean(q) && sp.name.toLowerCase().includes(q) && statusFilter === 'all';
-            const allSubVariants = products.filter((v) => v.sub_product_id === sp.id);
-            const visibleVariants =
-              mainNameMatches || subNameMatches
-                ? allSubVariants
-                : allSubVariants.filter(matchesVariantFilter);
+          .map((sc) => {
+            const subNameMatches =
+              Boolean(q) && sc.name.toLowerCase().includes(q) && statusFilter === 'all';
+            const allSubCategoryProducts = products.filter((p) => p.sub_category_id === sc.id);
+            const visibleProducts =
+              categoryNameMatches || subNameMatches
+                ? allSubCategoryProducts
+                : allSubCategoryProducts.filter(matchesProductFilter);
 
-            const stats = aggregateVariantStats(allSubVariants);
+            const stats = aggregateCategoryStats(allSubCategoryProducts);
             return {
-              sub: sp,
-              allVariants: allSubVariants,
-              visibleVariants,
+              subCategory: sc,
+              allProducts: allSubCategoryProducts,
+              visibleProducts,
               stats,
-              matchesSearch: subNameMatches || visibleVariants.length > 0,
+              matchesSearch: subNameMatches || visibleProducts.length > 0,
             };
           })
-          .filter((entry) => (!isFiltering ? true : entry.matchesSearch));
+          .filter((entry) => (!searchQuery.trim() && statusFilter === 'all' ? true : entry.matchesSearch));
 
-        const allMainVariants = products.filter((v) => v.main_product_id === mp.id);
-        const mainStats = aggregateVariantStats(allMainVariants);
+        const allDirectProducts = products.filter(
+          (p) => p.category_id === cat.id && !p.sub_category_id
+        );
+        const visibleDirectProducts = categoryNameMatches
+          ? allDirectProducts
+          : allDirectProducts.filter(matchesProductFilter);
 
-        const includeMain = !isFiltering || mainNameMatches || mappedSubs.length > 0;
-        if (!includeMain) return null;
+        const allCategoryProducts = products.filter((p) => p.category_id === cat.id);
+        const categoryStats = aggregateCategoryStats(allCategoryProducts);
+
+        const includeCategory =
+          (!searchQuery.trim() && statusFilter === 'all') ||
+          categoryNameMatches ||
+          mappedSubs.length > 0 ||
+          visibleDirectProducts.length > 0;
+
+        if (!includeCategory) return null;
 
         return {
-          main: mp,
-          subs: mappedSubs,
+          category: cat,
+          subCategories: mappedSubs,
           totalSubCount: childSubs.length,
-          stats: mainStats,
+          directProducts: visibleDirectProducts,
+          totalDirectCount: allDirectProducts.length,
+          stats: categoryStats,
         };
       })
       .filter((x): x is NonNullable<typeof x> => x !== null);
-  }, [mainProducts, subProducts, products, searchQuery, statusFilter, isFiltering, matchesVariantFilter]);
+  }, [
+    categories,
+    subCategories,
+    products,
+    searchQuery,
+    statusFilter,
+    categoryFilter,
+    matchesProductFilter,
+  ]);
 
-  const standaloneProducts = useMemo(() => {
-    return products.filter((p) => !p.main_product_id && matchesVariantFilter(p));
-  }, [products, matchesVariantFilter]);
+  const uncategorizedProducts = useMemo(() => {
+    if (categoryFilter !== 'all' && categoryFilter !== '__uncategorized__') return [];
+    return products.filter((p) => !p.category_id && matchesProductFilter(p));
+  }, [products, categoryFilter, matchesProductFilter]);
 
-  const standaloneStats = useMemo(
-    () => aggregateVariantStats(standaloneProducts),
-    [standaloneProducts]
+  const uncategorizedStats = useMemo(
+    () => aggregateCategoryStats(uncategorizedProducts),
+    [uncategorizedProducts]
   );
 
-  const toggleMainExpand = (id: string) => {
-    setExpandedMainIds((prev) => {
+  const toggleCategoryExpand = (id: string) => {
+    setExpandedCategoryIds((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
@@ -277,8 +305,8 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({ isActive = true 
     });
   };
 
-  const toggleSubExpand = (id: string) => {
-    setExpandedSubIds((prev) => {
+  const toggleSubCategoryExpand = (id: string) => {
+    setExpandedSubCategoryIds((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
@@ -287,19 +315,21 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({ isActive = true 
   };
 
   const allExpanded =
-    hierarchyTree.length > 0 && hierarchyTree.every((m) => expandedMainIds.has(m.main.id));
+    categoryTree.length > 0 && categoryTree.every((c) => expandedCategoryIds.has(c.category.id));
 
   const handleToggleExpandAll = () => {
     if (allExpanded) {
-      setExpandedMainIds(new Set());
-      setExpandedSubIds(new Set());
+      setExpandedCategoryIds(new Set());
+      setExpandedSubCategoryIds(new Set());
     } else {
-      setExpandedMainIds(new Set(hierarchyTree.map((m) => m.main.id)));
-      setExpandedSubIds(new Set(hierarchyTree.flatMap((m) => m.subs.map((s) => s.sub.id))));
+      setExpandedCategoryIds(new Set(categoryTree.map((c) => c.category.id)));
+      setExpandedSubCategoryIds(
+        new Set(categoryTree.flatMap((c) => c.subCategories.map((s) => s.subCategory.id)))
+      );
     }
   };
 
-  const renderVariantRowActions = (p: Product) => (
+  const renderProductRowActions = (p: Product) => (
     <div className="flex items-center justify-end gap-1 whitespace-nowrap">
       <button
         type="button"
@@ -333,16 +363,14 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({ isActive = true 
       </button>
       <button
         type="button"
-        onClick={() => {
-          if (p.main_product_id && p.sub_product_id) {
-            setVariantModalState({ open: true, variant: p });
-          } else {
-            setProductToEdit(p);
-            setIsProductModalOpen(true);
-          }
-        }}
+        onClick={() =>
+          setProductModalState({
+            open: true,
+            productToEdit: p,
+          })
+        }
         className="px-2 py-1 text-[11px] font-semibold text-primary hover:bg-primary/10 border border-border rounded-md transition"
-        title="Edit Variant & Prices"
+        title="Edit Product & Prices"
       >
         Edit
       </button>
@@ -350,31 +378,31 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({ isActive = true 
         type="button"
         onClick={() =>
           setDeleteTarget({
-            level: 'variant',
+            level: 'product',
             id: p.id,
             label: p.name,
-            detail: 'This removes the variant from active billing and inventory.',
+            detail: 'This removes the product from active billing and inventory.',
           })
         }
         className="p-1.5 text-text-muted hover:text-red-600 hover:bg-red-50 rounded-md transition"
-        title="Remove Variant"
+        title="Remove Product"
       >
         <span className="material-symbols-outlined text-[16px]">delete</span>
       </button>
     </div>
   );
 
-  const renderVariantTable = (variants: Product[], isStandalone = false) => (
+  const renderProductTable = (items: Product[]) => (
     <>
       {/* Desktop Table */}
       <div className="hidden lg:block overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="bg-zinc-50 border-y border-border text-[10px] text-text-muted font-bold tracking-wider uppercase">
-              <th className="py-2.5 px-3">{isStandalone ? 'Product Name' : 'Size / Variant'}</th>
+              <th className="py-2.5 px-3">Product Name</th>
               <th className="py-2.5 px-3">SKU / Code</th>
               <th className="py-2.5 px-3 text-right">Available Stock</th>
-              <th className="py-2.5 px-3 text-right">Total Stock Added</th>
+              <th className="py-2.5 px-3 text-right">Total Added</th>
               <th className="py-2.5 px-3 text-right">Total Sold</th>
               <th className="py-2.5 px-3 text-right">Purchase Price</th>
               <th className="py-2.5 px-3 text-right">Selling Price</th>
@@ -384,7 +412,7 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({ isActive = true 
             </tr>
           </thead>
           <tbody className="divide-y divide-border text-xs">
-            {variants.map((p) => {
+            {items.map((p) => {
               const st = getProductStockStatus(p);
               const meta = getStockStatusMeta(st);
               const avail = Number(p.available_stock ?? 0);
@@ -406,7 +434,7 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({ isActive = true 
                       }}
                       className="font-bold text-primary hover:underline text-left"
                     >
-                      {isStandalone ? p.name : p.variant_size || p.name}
+                      {p.name}
                     </button>
                     <div className="text-[10px] text-text-muted">
                       Min Alert: {formatStockQty(p.min_stock_alert ?? 0)} {p.default_unit || 'Piece'}
@@ -453,19 +481,7 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({ isActive = true 
                     </span>
                   </td>
                   <td className="py-2.5 px-3" onClick={(e) => e.stopPropagation()}>
-                    <div className="flex items-center justify-end gap-1">
-                      {isStandalone && mainProducts.length > 0 && subProducts.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => setVariantModalState({ open: true, variant: p })}
-                          className="px-2 py-1 text-[10px] font-semibold text-zinc-700 bg-zinc-100 hover:bg-zinc-200 rounded-md transition"
-                          title="Assign into Main / Sub Hierarchy"
-                        >
-                          Organize
-                        </button>
-                      )}
-                      {renderVariantRowActions(p)}
-                    </div>
+                    {renderProductRowActions(p)}
                   </td>
                 </tr>
               );
@@ -476,7 +492,7 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({ isActive = true 
 
       {/* Mobile Cards */}
       <div className="lg:hidden divide-y divide-border">
-        {variants.map((p) => {
+        {items.map((p) => {
           const st = getProductStockStatus(p);
           const meta = getStockStatusMeta(st);
           const avail = Number(p.available_stock ?? 0);
@@ -485,9 +501,7 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({ isActive = true 
             <div key={p.id} className="p-3 space-y-2 bg-white">
               <div className="flex items-start justify-between gap-2">
                 <button type="button" onClick={() => setDetailProduct(p)} className="text-left">
-                  <div className="font-bold text-xs text-primary hover:underline">
-                    {isStandalone ? p.name : p.variant_size || p.name}
-                  </div>
+                  <div className="font-bold text-xs text-primary hover:underline">{p.name}</div>
                   <div className="text-[10px] font-mono text-text-muted">
                     {p.sku || p.barcode || 'No SKU'} • Unit: {p.default_unit || 'Piece'}
                   </div>
@@ -518,7 +532,7 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({ isActive = true 
               </div>
 
               <div className="flex items-center justify-end gap-1.5 flex-wrap">
-                {renderVariantRowActions(p)}
+                {renderProductRowActions(p)}
               </div>
             </div>
           );
@@ -535,21 +549,22 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({ isActive = true 
           <div className="flex items-center gap-2 flex-wrap">
             <span className="material-symbols-outlined text-2xl text-primary">inventory_2</span>
             <h1 className="text-lg font-bold text-text-primary tracking-tight">
-              Products &amp; Inventory Hierarchy
+              Products &amp; Categories
             </h1>
             <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 border border-zinc-200">
-              {mainProducts.length} Main • {products.length} Variants
+              {categories.length} {categories.length === 1 ? 'Category' : 'Categories'} • {products.length}{' '}
+              {products.length === 1 ? 'Product' : 'Products'}
             </span>
           </div>
           <p className="text-xs text-text-muted mt-0.5">
-            3-level product catalog (Main Product → Sub-Product / Brand → Size / Variant) with independent SKUs, pricing, and live stock totals
+            Organize products by Category with optional Sub-Categories or add products directly under any Category
           </p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
           <ExportExcelControl
             title="Products & Inventory"
-            description="Export sales metrics, available stock, total added, net sold, prices, stock value & status"
+            description="Export sales metrics, category info, available stock, total added, net sold, prices, stock value & status"
             defaultPreset="this_month"
             compactMobile
             activeFilterSummary={
@@ -612,52 +627,38 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({ isActive = true 
 
           <button
             type="button"
-            onClick={() => setMainModalState({ open: true, mainProduct: null })}
+            onClick={() => setCategoryModalState({ open: true, category: null })}
             className="py-2 px-3 bg-white hover:bg-zinc-50 text-text-primary border border-border text-xs font-bold rounded-lg shadow-xs flex items-center gap-1.5 transition"
           >
             <span className="material-symbols-outlined text-[16px] text-primary">category</span>
-            <span>+ Main Product</span>
+            <span>+ Category</span>
           </button>
 
           <button
             type="button"
             onClick={() =>
-              setSubModalState({
+              setSubCategoryModalState({
                 open: true,
-                mainProductId: mainProducts[0]?.id,
-                subProduct: null,
+                categoryId: categories[0]?.id,
+                subCategory: null,
               })
             }
             className="py-2 px-3 bg-white hover:bg-zinc-50 text-text-primary border border-border text-xs font-bold rounded-lg shadow-xs flex items-center gap-1.5 transition"
           >
-            <span className="material-symbols-outlined text-[16px] text-primary">branding_watermark</span>
-            <span>+ Sub-Product</span>
+            <span className="material-symbols-outlined text-[16px] text-primary">folder_open</span>
+            <span>+ Sub-Category</span>
           </button>
-
-          {subProducts.length > 0 && (
-            <button
-              type="button"
-              onClick={() =>
-                setVariantModalState({
-                  open: true,
-                  mainProductId: mainProducts[0]?.id,
-                  subProductId: subProducts[0]?.id,
-                  variant: null,
-                })
-              }
-              className="py-2 px-3 bg-white hover:bg-zinc-50 text-text-primary border border-border text-xs font-bold rounded-lg shadow-xs flex items-center gap-1.5 transition"
-            >
-              <span className="material-symbols-outlined text-[16px] text-primary">straighten</span>
-              <span>+ Variant / Size</span>
-            </button>
-          )}
 
           <button
             type="button"
-            onClick={() => {
-              setWizardInitialMain(null);
-              setIsWizardOpen(true);
-            }}
+            onClick={() =>
+              setProductModalState({
+                open: true,
+                initialCategoryId: categories[0]?.id || null,
+                initialSubCategoryId: null,
+                productToEdit: null,
+              })
+            }
             className="py-2 px-3.5 bg-primary hover:bg-primary-hover active:scale-95 text-white text-xs font-bold rounded-lg shadow-xs flex items-center gap-1.5 transition"
           >
             <span className="material-symbols-outlined text-[18px]">add</span>
@@ -684,21 +685,23 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({ isActive = true 
             Total Products
           </span>
           <span className="text-xl font-extrabold font-mono text-text-primary mt-1 block">
-            {summary.totalVariants}
+            {summary.totalProducts}
           </span>
           <span className="text-[10px] text-text-muted block mt-0.5">
-            {summary.totalMainProducts} main • Value: {formatCurrencyINR(summary.totalStockValue)}
+            {summary.totalCategories} categories • Value: {formatCurrencyINR(summary.totalStockValue)}
           </span>
         </button>
 
         <div className="bg-white border border-border rounded-xl p-3.5 shadow-xs">
           <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted block">
-            Total Stock Items
+            Total Stock Units
           </span>
           <span className="text-xl font-extrabold font-mono text-primary mt-1 block">
             {formatStockQty(summary.totalStockUnits)}
           </span>
-          <span className="text-[10px] text-text-muted block mt-0.5">Across all sub-products</span>
+          <span className="text-[10px] text-text-muted block mt-0.5">
+            Across {summary.totalSubCategories} sub-categories &amp; direct items
+          </span>
         </div>
 
         <button
@@ -838,8 +841,8 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({ isActive = true 
                 : 'text-text-muted hover:text-text-primary hover:bg-white border border-transparent hover:border-border'
             }`}
           >
-            <span className="material-symbols-outlined text-[16px]">account_tree</span>
-            <span>Product Catalog Hierarchy</span>
+            <span className="material-symbols-outlined text-[16px]">category</span>
+            <span>Category Catalog</span>
           </button>
 
           <button
@@ -856,7 +859,7 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({ isActive = true 
           </button>
         </div>
 
-        {activeSubTab === 'catalog' && hierarchyTree.length > 0 && (
+        {activeSubTab === 'catalog' && categoryTree.length > 0 && (
           <button
             type="button"
             onClick={handleToggleExpandAll}
@@ -895,28 +898,47 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({ isActive = true 
         </Suspense>
       ) : (
         <>
-          {/* Search & Status Filter Bar */}
+          {/* Search & Category / Status Filter Bar */}
           <div className="vm-section-enter vm-stagger-2 bg-white border border-border rounded-xl p-3.5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div className="relative flex-1">
-              <span className="material-symbols-outlined absolute left-3 top-2.5 text-[18px] text-text-muted">
-                search
-              </span>
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search main product, brand, size, SKU, or unit..."
-                className="w-full pl-9 pr-8 py-2 text-xs border border-border rounded-lg bg-light-background focus:bg-white focus:ring-1 focus:ring-primary focus:border-primary transition"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-2.5 text-text-muted hover:text-text-primary"
-                >
-                  <span className="material-symbols-outlined text-[16px]">close</span>
-                </button>
-              )}
+            <div className="flex flex-col sm:flex-row gap-2 flex-1">
+              <div className="relative flex-1">
+                <span className="material-symbols-outlined absolute left-3 top-2.5 text-[18px] text-text-muted">
+                  search
+                </span>
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search category, sub-category, product, SKU, or unit..."
+                  className="w-full pl-9 pr-8 py-2 text-xs border border-border rounded-lg bg-light-background focus:bg-white focus:ring-1 focus:ring-primary focus:border-primary transition"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-2.5 top-2.5 text-text-muted hover:text-text-primary"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">close</span>
+                  </button>
+                )}
+              </div>
+
+              <select
+                aria-label="Filter by Category"
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                className="px-3 py-2 text-xs border border-border rounded-lg bg-light-background focus:bg-white focus:ring-1 focus:ring-primary font-semibold min-w-[165px]"
+              >
+                <option value="all">All Categories</option>
+                {categories.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.name}
+                  </option>
+                ))}
+                {products.some((p) => !p.category_id) && (
+                  <option value="__uncategorized__">Uncategorized Products</option>
+                )}
+              </select>
             </div>
 
             <div className="flex items-center gap-1.5 flex-wrap">
@@ -945,21 +967,21 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({ isActive = true 
             </div>
           </div>
 
-          {/* 5. Nested 3-Level Product Tree */}
+          {/* 5. Category -> Optional Sub-Category -> Product Tree */}
           <div className="vm-section-enter vm-stagger-3 space-y-3">
             {loading ? (
               <div className="bg-white border border-border rounded-xl py-16 text-center space-y-2 shadow-xs">
                 <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto" />
-                <p className="text-xs text-text-muted">Loading nested product hierarchy...</p>
+                <p className="text-xs text-text-muted">Loading categories and products...</p>
               </div>
-            ) : hierarchyTree.length === 0 && standaloneProducts.length === 0 ? (
+            ) : categoryTree.length === 0 && uncategorizedProducts.length === 0 ? (
               <div className="bg-white border border-border rounded-xl py-16 text-center space-y-2.5 px-4 shadow-xs">
-                <span className="material-symbols-outlined text-4xl text-text-muted">account_tree</span>
-                <h3 className="text-sm font-bold text-text-primary">No matching products found</h3>
+                <span className="material-symbols-outlined text-4xl text-text-muted">category</span>
+                <h3 className="text-sm font-bold text-text-primary">No matching categories or products found</h3>
                 <p className="text-xs text-text-muted max-w-sm mx-auto">
                   {isFiltering
-                    ? 'No main products, brands, or sizes matched your current filter.'
-                    : 'Click "Add Product" to create your first Main Product → Brand → Variant hierarchy.'}
+                    ? 'No categories, sub-categories, or products matched your current filter.'
+                    : 'Click "+ Category" or "+ Add Product" to organize your catalog.'}
                 </p>
                 {isFiltering ? (
                   <button
@@ -967,180 +989,235 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({ isActive = true 
                     onClick={() => {
                       setSearchQuery('');
                       setStatusFilter('all');
+                      setCategoryFilter('all');
                     }}
                     className="mt-2 px-3 py-1.5 text-xs font-semibold text-primary bg-primary/10 hover:bg-primary/20 rounded-lg transition"
                   >
                     Clear Filters
                   </button>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setWizardInitialMain(null);
-                      setIsWizardOpen(true);
-                    }}
-                    className="mt-2 px-4 py-2 text-xs font-bold text-white bg-primary hover:bg-primary-hover rounded-lg transition"
-                  >
-                    + Add Product Hierarchy
-                  </button>
+                  <div className="flex items-center justify-center gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setCategoryModalState({ open: true, category: null })}
+                      className="px-4 py-2 text-xs font-bold text-primary bg-primary/10 hover:bg-primary/20 rounded-lg transition"
+                    >
+                      + Create Category
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setProductModalState({
+                          open: true,
+                          initialCategoryId: null,
+                          initialSubCategoryId: null,
+                          productToEdit: null,
+                        })
+                      }
+                      className="px-4 py-2 text-xs font-bold text-white bg-primary hover:bg-primary-hover rounded-lg transition"
+                    >
+                      + Add Product
+                    </button>
+                  </div>
                 )}
               </div>
             ) : (
               <>
-                {hierarchyTree.map(({ main, subs, stats }) => {
-                  const isMainOpen = isFiltering || expandedMainIds.has(main.id);
-                  const mainStatusMeta = getStockStatusMeta(stats.worstStatus);
+                {categoryTree.map(
+                  ({
+                    category,
+                    subCategories: catSubs,
+                    totalSubCount,
+                    directProducts,
+                    totalDirectCount,
+                    stats,
+                  }) => {
+                    const isCatOpen = isFiltering || expandedCategoryIds.has(category.id);
+                    const catStatusMeta = getStockStatusMeta(stats.worstStatus);
 
-                  return (
-                    <div
-                      key={main.id}
-                      className="bg-white border border-border rounded-xl shadow-xs overflow-hidden"
-                    >
-                      {/* LEVEL 1: Main Product Row */}
+                    return (
                       <div
-                        onClick={() => toggleMainExpand(main.id)}
-                        className="p-3.5 sm:px-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 cursor-pointer hover:bg-light-background/70 transition"
+                        key={category.id}
+                        className="bg-white border border-border rounded-xl shadow-xs overflow-hidden"
                       >
-                        <div className="flex items-start sm:items-center gap-2.5">
-                          <span className="material-symbols-outlined text-[20px] text-text-muted mt-0.5 sm:mt-0 transition-transform">
-                            {isMainOpen ? 'expand_more' : 'chevron_right'}
-                          </span>
-                          <div>
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-sm font-extrabold text-text-primary">
-                                {main.name}
-                              </span>
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-200">
-                                {subs.length} {subs.length === 1 ? 'Sub-Product' : 'Sub-Products'}
-                              </span>
-                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-700 border border-zinc-200">
-                                {stats.variantCount} {stats.variantCount === 1 ? 'Variant' : 'Variants'}
-                              </span>
-                              {stats.variantCount > 0 && (
-                                <span
-                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${mainStatusMeta.badgeClass}`}
-                                >
-                                  <span className={`w-1.5 h-1.5 rounded-full ${mainStatusMeta.dotClass}`} />
-                                  <span>{mainStatusMeta.label}</span>
+                        {/* CATEGORY HEADER */}
+                        <div
+                          onClick={() => toggleCategoryExpand(category.id)}
+                          className="p-3.5 sm:px-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 cursor-pointer hover:bg-light-background/70 transition"
+                        >
+                          <div className="flex items-start sm:items-center gap-2.5">
+                            <span className="material-symbols-outlined text-[20px] text-text-muted mt-0.5 sm:mt-0">
+                              {isCatOpen ? 'expand_more' : 'chevron_right'}
+                            </span>
+                            <div>
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="text-sm font-extrabold text-text-primary">
+                                  {category.name}
                                 </span>
+                                {totalSubCount > 0 && (
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-200">
+                                    {totalSubCount}{' '}
+                                    {totalSubCount === 1 ? 'Sub-Category' : 'Sub-Categories'}
+                                  </span>
+                                )}
+                                {totalDirectCount > 0 && (
+                                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-purple-50 text-purple-800 border border-purple-200">
+                                    {totalDirectCount} Direct
+                                  </span>
+                                )}
+                                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-700 border border-zinc-200">
+                                  {stats.productCount}{' '}
+                                  {stats.productCount === 1 ? 'Product' : 'Products'}
+                                </span>
+                                {stats.productCount > 0 && (
+                                  <span
+                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${catStatusMeta.badgeClass}`}
+                                  >
+                                    <span className={`w-1.5 h-1.5 rounded-full ${catStatusMeta.dotClass}`} />
+                                    <span>{catStatusMeta.label}</span>
+                                  </span>
+                                )}
+                              </div>
+                              {category.description && (
+                                <p className="text-[11px] text-text-muted mt-0.5">{category.description}</p>
                               )}
                             </div>
-                            {main.description && (
-                              <p className="text-[11px] text-text-muted mt-0.5">{main.description}</p>
-                            )}
                           </div>
-                        </div>
 
-                        <div
-                          className="flex flex-wrap items-center justify-between lg:justify-end gap-3 text-xs pl-7 lg:pl-0"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <div className="flex items-center gap-4 font-mono">
-                            <div>
-                              <span className="block text-[9px] font-sans uppercase text-text-muted font-bold">
-                                Total Stock
-                              </span>
-                              <strong className="text-text-primary font-extrabold">
-                                {stats.stockByUnitLabel}
-                              </strong>
-                            </div>
-                            {stats.totalStockValue !== null && (
+                          <div
+                            className="flex flex-wrap items-center justify-between lg:justify-end gap-3 text-xs pl-7 lg:pl-0"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <div className="flex items-center gap-4 font-mono">
                               <div>
                                 <span className="block text-[9px] font-sans uppercase text-text-muted font-bold">
-                                  Stock Value
+                                  Total Stock
                                 </span>
-                                <strong className="text-text-primary">
-                                  {formatCurrencyINR(stats.totalStockValue)}
+                                <strong className="text-text-primary font-extrabold">
+                                  {stats.stockByUnitLabel}
                                 </strong>
                               </div>
-                            )}
-                          </div>
+                              {stats.totalStockValue !== null && (
+                                <div>
+                                  <span className="block text-[9px] font-sans uppercase text-text-muted font-bold">
+                                    Stock Value
+                                  </span>
+                                  <strong className="text-text-primary">
+                                    {formatCurrencyINR(stats.totalStockValue)}
+                                  </strong>
+                                </div>
+                              )}
+                            </div>
 
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setSubModalState({
-                                  open: true,
-                                  mainProductId: main.id,
-                                  subProduct: null,
-                                })
-                              }
-                              className="px-2.5 py-1 text-[11px] font-bold text-primary bg-primary/10 hover:bg-primary/20 rounded-md transition"
-                            >
-                              + Brand
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setWizardInitialMain(main);
-                                setIsWizardOpen(true);
-                              }}
-                              className="px-2.5 py-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-md transition"
-                              title="Add brand + multiple variants wizard"
-                            >
-                              + Multi-Variant
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setMainModalState({ open: true, mainProduct: main })
-                              }
-                              className="px-2 py-1 text-[11px] font-semibold text-text-primary hover:bg-zinc-100 border border-border rounded-md transition"
-                            >
-                              Edit
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setDeleteTarget({
-                                  level: 'main',
-                                  id: main.id,
-                                  label: main.name,
-                                  detail: `Includes ${subs.length} sub-product(s) and ${stats.variantCount} variant(s).`,
-                                })
-                              }
-                              className="p-1.5 text-text-muted hover:text-red-600 hover:bg-red-50 rounded-md transition"
-                              title="Remove Main Product"
-                            >
-                              <span className="material-symbols-outlined text-[16px]">delete</span>
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* LEVEL 2: Sub-Products under Expanded Main Product */}
-                      {isMainOpen && (
-                        <div className="border-t border-border bg-light-background/60 p-3 sm:p-4 space-y-2.5">
-                          {subs.length === 0 ? (
-                            <div className="p-4 bg-white border border-dashed border-border rounded-lg text-center text-xs text-text-muted flex flex-col sm:flex-row items-center justify-center gap-2">
-                              <span>No sub-products / brands added under {main.name} yet.</span>
+                            <div className="flex items-center gap-1.5 flex-wrap">
                               <button
                                 type="button"
                                 onClick={() =>
-                                  setSubModalState({
+                                  setSubCategoryModalState({
                                     open: true,
-                                    mainProductId: main.id,
-                                    subProduct: null,
+                                    categoryId: category.id,
+                                    subCategory: null,
                                   })
                                 }
-                                className="text-primary font-bold hover:underline"
+                                className="px-2.5 py-1 text-[11px] font-bold text-primary bg-primary/10 hover:bg-primary/20 rounded-md transition"
                               >
-                                + Add First Brand / Sub-Product
+                                + Sub-Category
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setProductModalState({
+                                    open: true,
+                                    initialCategoryId: category.id,
+                                    initialSubCategoryId: null,
+                                    productToEdit: null,
+                                  })
+                                }
+                                className="px-2.5 py-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-md transition"
+                              >
+                                + Direct Product
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setCategoryModalState({ open: true, category })
+                                }
+                                className="px-2 py-1 text-[11px] font-semibold text-text-primary hover:bg-zinc-100 border border-border rounded-md transition"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDeleteTarget({
+                                    level: 'category',
+                                    id: category.id,
+                                    label: category.name,
+                                    detail: `Includes ${totalSubCount} sub-category(ies) and ${stats.productCount} product(s).`,
+                                  })
+                                }
+                                className="p-1.5 text-text-muted hover:text-red-600 hover:bg-red-50 rounded-md transition"
+                                title="Remove Category"
+                              >
+                                <span className="material-symbols-outlined text-[16px]">delete</span>
                               </button>
                             </div>
-                          ) : (
-                            subs.map(({ sub, visibleVariants, stats: subStats }) => {
-                              const isSubOpen = isFiltering || expandedSubIds.has(sub.id);
+                          </div>
+                        </div>
+
+                        {/* EXPANDED CATEGORY BODY: SUB-CATEGORIES + DIRECT PRODUCTS */}
+                        {isCatOpen && (
+                          <div className="border-t border-border bg-light-background/60 p-3 sm:p-4 space-y-3">
+                            {/* Empty category helper */}
+                            {catSubs.length === 0 && directProducts.length === 0 && (
+                              <div className="p-4 bg-white border border-dashed border-border rounded-lg text-center text-xs text-text-muted flex flex-col sm:flex-row items-center justify-center gap-3">
+                                <span>No sub-categories or direct products inside {category.name} yet.</span>
+                                <div className="flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setSubCategoryModalState({
+                                        open: true,
+                                        categoryId: category.id,
+                                        subCategory: null,
+                                      })
+                                    }
+                                    className="text-primary font-bold hover:underline"
+                                  >
+                                    + Add Sub-Category
+                                  </button>
+                                  <span>or</span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setProductModalState({
+                                        open: true,
+                                        initialCategoryId: category.id,
+                                        initialSubCategoryId: null,
+                                        productToEdit: null,
+                                      })
+                                    }
+                                    className="text-emerald-700 font-bold hover:underline"
+                                  >
+                                    + Add Direct Product
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Sub-Categories inside Category */}
+                            {catSubs.map(({ subCategory, visibleProducts, stats: subStats }) => {
+                              const isSubOpen =
+                                isFiltering || expandedSubCategoryIds.has(subCategory.id);
                               const subStatusMeta = getStockStatusMeta(subStats.worstStatus);
 
                               return (
                                 <div
-                                  key={sub.id}
+                                  key={subCategory.id}
                                   className="bg-white border border-border rounded-lg overflow-hidden shadow-2xs"
                                 >
                                   <div
-                                    onClick={() => toggleSubExpand(sub.id)}
+                                    onClick={() => toggleSubCategoryExpand(subCategory.id)}
                                     className="px-3 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 cursor-pointer hover:bg-zinc-50/80 transition"
                                   >
                                     <div className="flex items-center gap-2">
@@ -1148,15 +1225,16 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({ isActive = true 
                                         {isSubOpen ? 'expand_more' : 'chevron_right'}
                                       </span>
                                       <span className="material-symbols-outlined text-[16px] text-primary">
-                                        branding_watermark
+                                        folder_open
                                       </span>
                                       <span className="font-bold text-xs text-text-primary">
-                                        {sub.name}
+                                        {subCategory.name}
                                       </span>
                                       <span className="text-[10px] font-mono text-text-muted px-1.5 py-0.5 bg-light-background border border-border rounded">
-                                        {subStats.variantCount} sizes
+                                        {subStats.productCount}{' '}
+                                        {subStats.productCount === 1 ? 'product' : 'products'}
                                       </span>
-                                      {subStats.variantCount > 0 && (
+                                      {subStats.productCount > 0 && (
                                         <span
                                           className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${subStatusMeta.badgeClass}`}
                                         >
@@ -1173,24 +1251,24 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({ isActive = true 
                                       <button
                                         type="button"
                                         onClick={() =>
-                                          setVariantModalState({
+                                          setProductModalState({
                                             open: true,
-                                            mainProductId: main.id,
-                                            subProductId: sub.id,
-                                            variant: null,
+                                            initialCategoryId: category.id,
+                                            initialSubCategoryId: subCategory.id,
+                                            productToEdit: null,
                                           })
                                         }
                                         className="px-2 py-1 text-[11px] font-bold text-primary bg-primary/10 hover:bg-primary/20 rounded-md transition"
                                       >
-                                        + Size / Variant
+                                        + Add Product
                                       </button>
                                       <button
                                         type="button"
                                         onClick={() =>
-                                          setSubModalState({
+                                          setSubCategoryModalState({
                                             open: true,
-                                            mainProductId: main.id,
-                                            subProduct: sub,
+                                            categoryId: category.id,
+                                            subCategory,
                                           })
                                         }
                                         className="px-2 py-1 text-[11px] font-semibold text-text-primary hover:bg-zinc-100 border border-border rounded-md transition"
@@ -1201,79 +1279,114 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({ isActive = true 
                                         type="button"
                                         onClick={() =>
                                           setDeleteTarget({
-                                            level: 'sub',
-                                            id: sub.id,
-                                            label: `${main.name} → ${sub.name}`,
-                                            detail: `Includes ${subStats.variantCount} variant(s).`,
+                                            level: 'sub_category',
+                                            id: subCategory.id,
+                                            label: `${category.name} → ${subCategory.name}`,
+                                            detail: `Includes ${subStats.productCount} product(s).`,
                                           })
                                         }
                                         className="p-1 text-text-muted hover:text-red-600 hover:bg-red-50 rounded-md transition"
-                                        title="Remove Sub-Product"
+                                        title="Remove Sub-Category"
                                       >
                                         <span className="material-symbols-outlined text-[15px]">delete</span>
                                       </button>
                                     </div>
                                   </div>
 
-                                  {/* LEVEL 3: Variants / Sizes */}
                                   {isSubOpen && (
                                     <div>
-                                      {visibleVariants.length === 0 ? (
+                                      {visibleProducts.length === 0 ? (
                                         <div className="p-3 border-t border-border text-center text-[11px] text-text-muted">
-                                          No variants in {sub.name}.{' '}
+                                          No products in {subCategory.name}.{' '}
                                           <button
                                             type="button"
                                             onClick={() =>
-                                              setVariantModalState({
+                                              setProductModalState({
                                                 open: true,
-                                                mainProductId: main.id,
-                                                subProductId: sub.id,
-                                                variant: null,
+                                                initialCategoryId: category.id,
+                                                initialSubCategoryId: subCategory.id,
+                                                productToEdit: null,
                                               })
                                             }
                                             className="text-primary font-bold hover:underline"
                                           >
-                                            + Add Variant Size
+                                            + Add Product
                                           </button>
                                         </div>
                                       ) : (
-                                        renderVariantTable(visibleVariants, false)
+                                        renderProductTable(visibleProducts)
                                       )}
                                     </div>
                                   )}
                                 </div>
                               );
-                            })
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+                            })}
 
-                {/* Standalone / Legacy Direct Items Card */}
-                {standaloneProducts.length > 0 && (
+                            {/* Direct Products inside Category (No Sub-Category) */}
+                            {directProducts.length > 0 && (
+                              <div className="bg-white border border-border rounded-lg overflow-hidden shadow-2xs">
+                                <div className="px-3 py-2 bg-zinc-50/80 border-b border-border flex items-center justify-between gap-2">
+                                  <div className="flex items-center gap-2 text-xs">
+                                    <span className="material-symbols-outlined text-[16px] text-emerald-700">
+                                      inventory
+                                    </span>
+                                    <span className="font-bold text-text-primary">
+                                      {catSubs.length > 0
+                                        ? `Direct Products in ${category.name}`
+                                        : `Products in ${category.name}`}
+                                    </span>
+                                    <span className="text-[10px] font-mono text-text-muted px-1.5 py-0.5 bg-white border border-border rounded">
+                                      {directProducts.length}
+                                    </span>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setProductModalState({
+                                        open: true,
+                                        initialCategoryId: category.id,
+                                        initialSubCategoryId: null,
+                                        productToEdit: null,
+                                      })
+                                    }
+                                    className="px-2 py-0.5 text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-md transition"
+                                  >
+                                    + Direct Product
+                                  </button>
+                                </div>
+                                {renderProductTable(directProducts)}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  }
+                )}
+
+                {/* Uncategorized Products Card (Legacy / Quick-POS Entries) */}
+                {uncategorizedProducts.length > 0 && (
                   <div className="bg-white border border-border rounded-xl shadow-xs overflow-hidden">
                     <div
-                      onClick={() => setStandaloneExpanded((v) => !v)}
+                      onClick={() => setUncategorizedExpanded((v) => !v)}
                       className="p-3.5 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 cursor-pointer hover:bg-light-background/70 transition"
                     >
                       <div className="flex items-center gap-2.5">
                         <span className="material-symbols-outlined text-[20px] text-text-muted">
-                          {standaloneExpanded || isFiltering ? 'expand_more' : 'chevron_right'}
+                          {uncategorizedExpanded || isFiltering ? 'expand_more' : 'chevron_right'}
                         </span>
                         <div>
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="text-sm font-extrabold text-text-primary">
-                              Direct / Standalone Products
+                              Uncategorized Products
                             </span>
                             <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-700 border border-zinc-200">
-                              {standaloneProducts.length}{' '}
-                              {standaloneProducts.length === 1 ? 'Item' : 'Items'}
+                              {uncategorizedProducts.length}{' '}
+                              {uncategorizedProducts.length === 1 ? 'Product' : 'Products'}
                             </span>
                           </div>
                           <p className="text-[11px] text-text-muted mt-0.5">
-                            Existing single items or custom billed items (click &ldquo;Organize&rdquo; to place under a Main Product &amp; Brand)
+                            Existing uncategorized or quick-entry items (click Edit to assign a Category &amp; optional Sub-Category)
                           </p>
                         </div>
                       </div>
@@ -1282,12 +1395,12 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({ isActive = true 
                         <span className="text-[10px] font-sans uppercase text-text-muted font-bold mr-2">
                           Combined Stock:
                         </span>
-                        <strong className="text-text-primary">{standaloneStats.stockByUnitLabel}</strong>
+                        <strong className="text-text-primary">{uncategorizedStats.stockByUnitLabel}</strong>
                       </div>
                     </div>
 
-                    {(standaloneExpanded || isFiltering) &&
-                      renderVariantTable(standaloneProducts, true)}
+                    {(uncategorizedExpanded || isFiltering) &&
+                      renderProductTable(uncategorizedProducts)}
                   </div>
                 )}
               </>
@@ -1311,67 +1424,48 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({ isActive = true 
               setPreselectedProduct(prod);
               setIsAdjustModalOpen(true);
             }}
-            onEditProduct={(prod) => {
-              if (prod.main_product_id && prod.sub_product_id) {
-                setVariantModalState({ open: true, variant: prod });
-              } else {
-                setProductToEdit(prod);
-                setIsProductModalOpen(true);
-              }
-            }}
+            onEditProduct={(prod) =>
+              setProductModalState({ open: true, productToEdit: prod })
+            }
           />
         </Suspense>
       )}
 
-      {isWizardOpen && (
+      {categoryModalState.open && (
         <Suspense fallback={null}>
-          <ProductHierarchyWizardModal
+          <CategoryFormModal
             isOpen={true}
-            existingMainProducts={mainProducts}
-            initialMainProduct={wizardInitialMain}
-            onClose={() => {
-              setIsWizardOpen(false);
-              setWizardInitialMain(null);
-            }}
+            category={categoryModalState.category}
+            onClose={() => setCategoryModalState({ open: false })}
             onSuccess={loadProducts}
           />
         </Suspense>
       )}
 
-      {mainModalState.open && (
+      {subCategoryModalState.open && (
         <Suspense fallback={null}>
-          <MainProductFormModal
+          <SubCategoryFormModal
             isOpen={true}
-            mainProduct={mainModalState.mainProduct}
-            onClose={() => setMainModalState({ open: false })}
+            categories={categories}
+            initialCategoryId={subCategoryModalState.categoryId}
+            subCategory={subCategoryModalState.subCategory}
+            onClose={() => setSubCategoryModalState({ open: false })}
             onSuccess={loadProducts}
           />
         </Suspense>
       )}
 
-      {subModalState.open && (
+      {productModalState.open && (
         <Suspense fallback={null}>
-          <SubProductFormModal
+          <ProductModal
             isOpen={true}
-            mainProducts={mainProducts}
-            initialMainProductId={subModalState.mainProductId}
-            subProduct={subModalState.subProduct}
-            onClose={() => setSubModalState({ open: false })}
-            onSuccess={loadProducts}
-          />
-        </Suspense>
-      )}
-
-      {variantModalState.open && (
-        <Suspense fallback={null}>
-          <VariantFormModal
-            isOpen={true}
-            mainProducts={mainProducts}
-            subProducts={subProducts}
-            initialMainProductId={variantModalState.mainProductId}
-            initialSubProductId={variantModalState.subProductId}
-            variantToEdit={variantModalState.variant}
-            onClose={() => setVariantModalState({ open: false })}
+            categories={categories}
+            subCategories={subCategories}
+            initialCategoryId={productModalState.initialCategoryId}
+            initialSubCategoryId={productModalState.initialSubCategoryId}
+            productToEdit={productModalState.productToEdit}
+            existingProducts={products}
+            onClose={() => setProductModalState({ open: false })}
             onSuccess={loadProducts}
           />
         </Suspense>
@@ -1379,24 +1473,9 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({ isActive = true 
 
       {deleteTarget && (
         <Suspense fallback={null}>
-          <DeleteHierarchyConfirmModal
+          <DeleteCategoryConfirmModal
             target={deleteTarget}
             onClose={() => setDeleteTarget(null)}
-            onSuccess={loadProducts}
-          />
-        </Suspense>
-      )}
-
-      {isProductModalOpen && (
-        <Suspense fallback={null}>
-          <ProductModal
-            isOpen={true}
-            productToEdit={productToEdit}
-            existingProducts={products}
-            onClose={() => {
-              setIsProductModalOpen(false);
-              setProductToEdit(null);
-            }}
             onSuccess={loadProducts}
           />
         </Suspense>

@@ -77,7 +77,7 @@ export interface CustomerLedgerEntry {
   running_balance?: number;
 }
 
-export interface MainProduct {
+export interface Category {
   id: string;
   name: string;
   description?: string | null;
@@ -86,9 +86,9 @@ export interface MainProduct {
   updated_at?: string;
 }
 
-export interface SubProduct {
+export interface SubCategory {
   id: string;
-  main_product_id: string;
+  category_id: string;
   name: string;
   is_active?: boolean;
   created_at?: string;
@@ -101,11 +101,10 @@ export interface Product {
   default_unit: string;
   barcode?: string | null;
   sku?: string | null;
-  main_product_id?: string | null;
-  main_product_name?: string | null;
-  sub_product_id?: string | null;
-  sub_product_name?: string | null;
-  variant_size?: string | null;
+  category_id?: string | null;
+  category_name?: string | null;
+  sub_category_id?: string | null;
+  sub_category_name?: string | null;
   available_stock?: number;
   min_stock_alert?: number;
   purchase_price?: number | null;
@@ -118,10 +117,10 @@ export interface Product {
   updated_at?: string;
 }
 
-export interface ProductHierarchyCatalog {
-  main_products: MainProduct[];
-  sub_products: SubProduct[];
-  variants: Product[];
+export interface CategoryCatalog {
+  categories: Category[];
+  sub_categories: SubCategory[];
+  products: Product[];
 }
 
 export type StockStatus = 'in_stock' | 'low_stock' | 'out_of_stock' | 'negative_stock';

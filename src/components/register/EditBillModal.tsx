@@ -5,22 +5,24 @@ import {
   emitCacheInvalidation,
   getCustomersWithBalances,
   getPosCustomersLookup,
-  getPosHierarchy,
+  getPosCategoryCatalog,
   getPosProductsLookup,
 } from '../../lib/appCache';
 import type {
   BillWithDetails,
+  Category,
   Customer,
-  MainProduct,
   Product,
-  SubProduct,
+  SubCategory,
   PaymentMode,
   BillItemInput,
   InsufficientStockItem,
 } from '../../types';
 import { SUPPORTED_UNITS } from '../../types';
 import {
-  filterMatchingProductVariants,
+  filterMatchingProducts,
+  formatProductBillLabel,
+  formatProductCategoryPath,
   formatStockQty,
   parseInsufficientStockError,
   createIdempotencyKey,
@@ -34,7 +36,7 @@ import {
 import { AnimatedModal } from '../common/Motion';
 import { AnimatedDropdown } from '../common/AnimatedDropdown';
 import { StockOverrideModal } from '../billing/StockOverrideModal';
-import { PosVariantCascadeSelector } from '../billing/PosVariantCascadeSelector';
+import { PosCategoryCascadeSelector } from '../billing/PosCategoryCascadeSelector';
 
 interface EditBillModalProps {
   bill: BillWithDetails;
@@ -72,8 +74,8 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
 }) => {
   const { isSalesOperator } = useAuth();
   const [customers, setCustomers] = useState<Customer[]>([]);
-  const [mainProducts, setMainProducts] = useState<MainProduct[]>([]);
-  const [subProducts, setSubProducts] = useState<SubProduct[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [subCategories, setSubCategories] = useState<SubCategory[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [activeProductRowId, setActiveProductRowId] = useState<string | null>(null);
   const [highlightedSuggestionIndex, setHighlightedSuggestionIndex] = useState<number>(-1);
@@ -120,15 +122,15 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
     if (isOpen) {
       const loadData = async () => {
         try {
-          const [custList, hierarchy] = await Promise.all([
+          const [custList, catalog] = await Promise.all([
             isSalesOperator ? getPosCustomersLookup('', 100) : getCustomersWithBalances(),
             isSalesOperator
-              ? getPosHierarchy().catch(async () => ({
-                  main_products: [],
-                  sub_products: [],
-                  variants: await getPosProductsLookup('', 200),
+              ? getPosCategoryCatalog().catch(async () => ({
+                  categories: [],
+                  sub_categories: [],
+                  products: await getPosProductsLookup('', 200),
                 }))
-              : getPosHierarchy(),
+              : getPosCategoryCatalog(),
           ]);
 
           const mergedCustomers = [...custList];
@@ -141,9 +143,9 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
           }
 
           setCustomers(mergedCustomers);
-          setMainProducts(hierarchy.main_products);
-          setSubProducts(hierarchy.sub_products);
-          setProducts(hierarchy.variants);
+          setCategories(catalog.categories);
+          setSubCategories(catalog.sub_categories);
+          setProducts(catalog.products);
         } catch (err) {
           console.warn('Failed loading auxiliary data:', err);
         }
@@ -283,7 +285,7 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
         return {
           ...item,
           product_id: prod.id,
-          product_name: prod.name,
+          product_name: formatProductBillLabel(prod),
           unit: prod.default_unit || 'Piece',
           quantity: qty,
           unit_price: nextPrice,
@@ -718,12 +720,12 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
                     <tr key={item.id} className="align-middle hover:bg-zinc-50/50">
                       {/* Product Name & Quick Select */}
                       <td className="py-2 px-3 relative product-suggestion-container">
-                        <PosVariantCascadeSelector
-                          mainProducts={mainProducts}
-                          subProducts={subProducts}
-                          variants={products}
+                        <PosCategoryCascadeSelector
+                          categories={categories}
+                          subCategories={subCategories}
+                          products={products}
                           selectedProductId={item.product_id}
-                          onSelectVariant={(variant) => handleSelectProduct(item.id, variant)}
+                          onSelectProduct={(product) => handleSelectProduct(item.id, product)}
                         />
                         <input
                           type="text"
@@ -740,7 +742,7 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
                           }}
                           onKeyDown={(e) => {
                             if (activeProductRowId !== item.id) return;
-                            const matches = filterMatchingProductVariants(products, item.product_name);
+                            const matches = filterMatchingProducts(products, item.product_name);
                             if (matches.length === 0) return;
 
                             if (e.key === 'ArrowDown') {
@@ -774,7 +776,7 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
 
                         {/* Flipkart-Style Smart Product Suggestions Dropdown */}
                         {(() => {
-                          const matches = filterMatchingProductVariants(products, item.product_name);
+                          const matches = filterMatchingProducts(products, item.product_name);
                           const isSuggestionsOpen = activeProductRowId === item.id && matches.length > 0;
 
                           return (
@@ -785,6 +787,7 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
                             >
                               {matches.slice(0, 10).map((suggestion, sIdx) => {
                                 const isHighlighted = highlightedSuggestionIndex === sIdx;
+                                const catPath = formatProductCategoryPath(suggestion);
                                 return (
                                   <div
                                     key={suggestion.id}
@@ -808,9 +811,16 @@ export const EditBillModal: React.FC<EditBillModalProps> = ({
                                       >
                                         search
                                       </span>
-                                      <span className="truncate">
-                                        {highlightMatch(suggestion.name, item.product_name)}
-                                      </span>
+                                      <div className="truncate">
+                                        <span className="truncate block">
+                                          {highlightMatch(suggestion.name, item.product_name)}
+                                        </span>
+                                        {catPath && (
+                                          <span className="text-[10px] text-text-muted truncate block">
+                                            {catPath}
+                                          </span>
+                                        )}
+                                      </div>
                                     </div>
                                     <div className="flex items-center gap-1.5 shrink-0">
                                       {suggestion.selling_price !== null &&

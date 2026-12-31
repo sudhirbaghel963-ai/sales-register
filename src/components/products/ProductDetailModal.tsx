@@ -182,12 +182,12 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               </span>
             </div>
             <p className="text-[11px] text-text-muted mt-0.5">
-              {product.main_product_name && product.sub_product_name && (
+              {product.category_name && (
                 <>
-                  Hierarchy:{' '}
+                  Category:{' '}
                   <strong className="text-text-primary">
-                    {product.main_product_name} → {product.sub_product_name}
-                    {product.variant_size ? ` → ${product.variant_size}` : ''}
+                    {product.category_name}
+                    {product.sub_category_name ? ` → ${product.sub_category_name}` : ' (Direct Product)'}
                   </strong>{' '}
                   •{' '}
                 </>
