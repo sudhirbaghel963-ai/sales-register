@@ -77,11 +77,35 @@ export interface CustomerLedgerEntry {
   running_balance?: number;
 }
 
+export interface MainProduct {
+  id: string;
+  name: string;
+  description?: string | null;
+  is_active?: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface SubProduct {
+  id: string;
+  main_product_id: string;
+  name: string;
+  is_active?: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
 export interface Product {
   id: string;
   name: string;
   default_unit: string;
   barcode?: string | null;
+  sku?: string | null;
+  main_product_id?: string | null;
+  main_product_name?: string | null;
+  sub_product_id?: string | null;
+  sub_product_name?: string | null;
+  variant_size?: string | null;
   available_stock?: number;
   min_stock_alert?: number;
   purchase_price?: number | null;
@@ -92,6 +116,12 @@ export interface Product {
   is_active?: boolean;
   created_at?: string;
   updated_at?: string;
+}
+
+export interface ProductHierarchyCatalog {
+  main_products: MainProduct[];
+  sub_products: SubProduct[];
+  variants: Product[];
 }
 
 export type StockStatus = 'in_stock' | 'low_stock' | 'out_of_stock' | 'negative_stock';

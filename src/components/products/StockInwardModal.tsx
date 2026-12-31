@@ -4,6 +4,7 @@ import { emitCacheInvalidation } from '../../lib/appCache';
 import type { Product } from '../../types';
 import { createIdempotencyKey, formatStockQty } from '../../utils/inventoryUtils';
 import { AnimatedModal } from '../common/Motion';
+import { VariantHierarchySelect } from './VariantHierarchySelect';
 
 interface StockInwardModalProps {
   isOpen: boolean;
@@ -151,36 +152,21 @@ export const StockInwardModal: React.FC<StockInwardModalProps> = ({
             </div>
           )}
 
-          <div>
-            <label className="block font-bold text-text-primary mb-1">
-              Product <span className="text-red-500">*</span>
-            </label>
-            <select
-              required
-              value={productId}
-              onChange={(e) => {
-                idempotencyKeyRef.current = null;
-                const nextId = e.target.value;
-                setProductId(nextId);
-                const nextProd = products.find((p) => p.id === nextId);
-                if (nextProd?.purchase_price !== null && nextProd?.purchase_price !== undefined) {
-                  setPurchasePrice(String(nextProd.purchase_price));
-                } else {
-                  setPurchasePrice('');
-                }
-              }}
-              className="w-full px-3 py-2 border border-border rounded-lg bg-light-background focus:bg-white focus:ring-1 focus:ring-primary font-medium"
-            >
-              <option value="" disabled>
-                Select product...
-              </option>
-              {products.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} ({formatStockQty(p.available_stock ?? 0)} {p.default_unit})
-                </option>
-              ))}
-            </select>
-          </div>
+          <VariantHierarchySelect
+            products={products}
+            value={productId}
+            label="Product / Variant"
+            onChange={(nextId) => {
+              idempotencyKeyRef.current = null;
+              setProductId(nextId);
+              const nextProd = products.find((p) => p.id === nextId);
+              if (nextProd?.purchase_price !== null && nextProd?.purchase_price !== undefined) {
+                setPurchasePrice(String(nextProd.purchase_price));
+              } else {
+                setPurchasePrice('');
+              }
+            }}
+          />
 
           {selectedProduct && (
             <div className="p-3 rounded-lg bg-emerald-50/70 border border-emerald-200 flex items-center justify-between">

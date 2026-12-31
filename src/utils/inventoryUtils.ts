@@ -143,3 +143,112 @@ export function createIdempotencyKey(prefix = 'inv'): string {
   }
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
 }
+
+export function formatVariantDisplayName(
+  mainName: string,
+  subName: string,
+  variantSize: string
+): string {
+  return [mainName.trim(), subName.trim(), variantSize.trim()]
+    .filter(Boolean)
+    .join(' - ');
+}
+
+export function generateVariantSkuCandidate(
+  mainName: string,
+  subName: string,
+  variantSize: string
+): string {
+  const seg = (val: string, len: number) =>
+    val
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9]+/g, '')
+      .slice(0, len);
+  const parts = [seg(mainName, 4), seg(subName, 4), seg(variantSize, 5)].filter(Boolean);
+  const suffix = Math.random().toString(36).slice(2, 5).toUpperCase();
+  return `${parts.length > 0 ? parts.join('-') : 'SKU'}-${suffix}`;
+}
+
+export interface AggregatedVariantStats {
+  variantCount: number;
+  totalStock: number;
+  totalAdded: number;
+  totalSold: number;
+  totalStockValue: number | null;
+  stockByUnitLabel: string;
+  worstStatus: StockStatus;
+}
+
+export function formatStockByUnitSummary(variants: Product[]): string {
+  if (variants.length === 0) return '0';
+  const unitMap = new Map<string, number>();
+  for (const v of variants) {
+    const u = (v.default_unit || 'Piece').trim();
+    unitMap.set(u, Math.round(((unitMap.get(u) || 0) + Number(v.available_stock ?? 0)) * 1000) / 1000);
+  }
+  const entries = Array.from(unitMap.entries());
+  if (entries.length === 1) {
+    return `${formatStockQty(entries[0][1])} ${entries[0][0]}`;
+  }
+  return entries.map(([u, q]) => `${formatStockQty(q)} ${u}`).join(' • ');
+}
+
+export function aggregateVariantStats(variants: Product[]): AggregatedVariantStats {
+  let totalStock = 0;
+  let totalAdded = 0;
+  let totalSold = 0;
+  let totalStockValue = 0;
+  let hasValuation = false;
+
+  const priority: Record<StockStatus, number> = {
+    in_stock: 0,
+    low_stock: 1,
+    out_of_stock: 2,
+    negative_stock: 3,
+  };
+  let worstStatus: StockStatus = 'in_stock';
+
+  for (const v of variants) {
+    totalStock += Number(v.available_stock ?? 0);
+    totalAdded += Number(v.total_added ?? 0);
+    totalSold += Number(v.total_sold ?? 0);
+
+    if (v.stock_value !== null && v.stock_value !== undefined) {
+      totalStockValue += Number(v.stock_value);
+      hasValuation = true;
+    } else if (v.purchase_price !== null && v.purchase_price !== undefined) {
+      totalStockValue += Number(v.available_stock ?? 0) * Number(v.purchase_price);
+      hasValuation = true;
+    }
+
+    const st = getProductStockStatus(v);
+    if (priority[st] > priority[worstStatus]) {
+      worstStatus = st;
+    }
+  }
+
+  return {
+    variantCount: variants.length,
+    totalStock: Math.round(totalStock * 1000) / 1000,
+    totalAdded: Math.round(totalAdded * 1000) / 1000,
+    totalSold: Math.round(totalSold * 1000) / 1000,
+    totalStockValue: hasValuation ? Math.round(totalStockValue * 100) / 100 : null,
+    stockByUnitLabel: formatStockByUnitSummary(variants),
+    worstStatus,
+  };
+}
+
+export function filterMatchingProductVariants(products: Product[], rawQuery: string): Product[] {
+  const q = rawQuery.trim().toLowerCase();
+  if (!q) return [];
+  return products.filter(
+    (p) =>
+      p.name.toLowerCase().includes(q) ||
+      Boolean(p.main_product_name && p.main_product_name.toLowerCase().includes(q)) ||
+      Boolean(p.sub_product_name && p.sub_product_name.toLowerCase().includes(q)) ||
+      Boolean(p.variant_size && p.variant_size.toLowerCase().includes(q)) ||
+      Boolean(p.sku && p.sku.toLowerCase().includes(q)) ||
+      Boolean(p.barcode && p.barcode.toLowerCase().includes(q))
+  );
+}

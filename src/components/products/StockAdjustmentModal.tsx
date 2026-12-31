@@ -4,6 +4,7 @@ import { emitCacheInvalidation } from '../../lib/appCache';
 import type { Product } from '../../types';
 import { createIdempotencyKey, formatStockQty } from '../../utils/inventoryUtils';
 import { AnimatedModal } from '../common/Motion';
+import { VariantHierarchySelect } from './VariantHierarchySelect';
 
 interface StockAdjustmentModalProps {
   isOpen: boolean;
@@ -148,29 +149,15 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
             </div>
           )}
 
-          <div>
-            <label className="block font-bold text-text-primary mb-1">
-              Product <span className="text-red-500">*</span>
-            </label>
-            <select
-              required
-              value={productId}
-              onChange={(e) => {
-                idempotencyKeyRef.current = null;
-                setProductId(e.target.value);
-              }}
-              className="w-full px-3 py-2 border border-border rounded-lg bg-light-background focus:bg-white focus:ring-1 focus:ring-primary font-medium"
-            >
-              <option value="" disabled>
-                Select product...
-              </option>
-              {products.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} ({formatStockQty(p.available_stock ?? 0)} {p.default_unit})
-                </option>
-              ))}
-            </select>
-          </div>
+          <VariantHierarchySelect
+            products={products}
+            value={productId}
+            label="Product / Variant"
+            onChange={(nextId) => {
+              idempotencyKeyRef.current = null;
+              setProductId(nextId);
+            }}
+          />
 
           <div className="grid grid-cols-2 gap-2">
             <button

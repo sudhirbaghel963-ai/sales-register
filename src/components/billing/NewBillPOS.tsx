@@ -3,8 +3,8 @@ import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
 import {
   getCustomersWithBalances,
-  getProductsCatalog,
   getPosCustomersLookup,
+  getPosHierarchy,
   getPosProductsLookup,
   getShopSettings,
   emitCacheInvalidation,
@@ -13,7 +13,9 @@ import {
 import { SUPPORTED_UNITS } from '../../types';
 import type {
   Customer,
+  MainProduct,
   Product,
+  SubProduct,
   BillItemInput,
   PaymentMode,
   PersistedBillResult,
@@ -27,11 +29,13 @@ import {
   roundCurrency,
 } from '../../utils/billAdjustmentUtils';
 import {
+  filterMatchingProductVariants,
   formatStockQty,
   parseInsufficientStockError,
   createIdempotencyKey,
 } from '../../utils/inventoryUtils';
 import { StockOverrideModal } from './StockOverrideModal';
+import { PosVariantCascadeSelector } from './PosVariantCascadeSelector';
 import { AnimatedDropdown } from '../common/AnimatedDropdown';
 
 const ThermalReceipt = lazy(() =>
@@ -111,6 +115,8 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
   }, [selectedCustomer]);
 
   // --- Product & Line Items State ---
+  const [mainProducts, setMainProducts] = useState<MainProduct[]>([]);
+  const [subProducts, setSubProducts] = useState<SubProduct[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [activeProductRowId, setActiveProductRowId] = useState<string | null>(null);
   const [highlightedSuggestionIndex, setHighlightedSuggestionIndex] = useState<number>(-1);
@@ -156,14 +162,14 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
 
   const loadProducts = useCallback(async (force = false) => {
     try {
-      const list = isSalesOperator
-        ? await getPosProductsLookup('', 100)
-        : await getProductsCatalog(force);
-      setProducts(list);
+      const hierarchy = await getPosHierarchy(force);
+      setMainProducts(hierarchy.main_products);
+      setSubProducts(hierarchy.sub_products);
+      setProducts(hierarchy.variants);
     } catch (err) {
       console.warn('Product load skipped:', err);
     }
-  }, [isSalesOperator]);
+  }, []);
 
   const loadShopSettings = useCallback(async (force = false) => {
     try {
@@ -287,15 +293,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
 
     searchTimeoutRef.current = setTimeout(async () => {
       try {
-        const data = isSalesOperator
-          ? await getPosProductsLookup(cleanQ, 15)
-          : (
-              await supabase
-                .from('products')
-                .select('*')
-                .ilike('name', `%${cleanQ}%`)
-                .limit(10)
-            ).data;
+        const data = await getPosProductsLookup(cleanQ, 20);
 
         if (data && data.length > 0) {
           setProducts((prev) => {
@@ -324,7 +322,11 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
     setItems((prev) =>
       prev.map((item) => {
         if (item.id === id) {
-          const updated = { ...item, [field]: value };
+          const updated = {
+            ...item,
+            [field]: value,
+            ...(field === 'product_name' ? { product_id: null } : {}),
+          };
           // Recalculate line total: Quantity * Unit Price
           const q = Number(updated.quantity) || 0;
           const p = Number(updated.unit_price) || 0;
@@ -798,10 +800,17 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
 
     return (
     <div className="relative w-full product-suggestion-container">
+      <PosVariantCascadeSelector
+        mainProducts={mainProducts}
+        subProducts={subProducts}
+        variants={products}
+        selectedProductId={item.product_id}
+        onSelectVariant={(variant) => handleSelectProductSuggestion(item.id, variant)}
+      />
       <input
         type="text"
         required
-        placeholder="Type product name or select..."
+        placeholder="Search by product, brand, size, SKU or type custom..."
         value={item.product_name}
         onChange={(e) => {
           handleItemChange(item.id, 'product_name', e.target.value);
@@ -815,8 +824,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
         }}
         onKeyDown={(e) => {
           if (activeProductRowId !== item.id) return;
-          const q = item.product_name.trim().toLowerCase();
-          const matches = products.filter((p) => p.name.toLowerCase().includes(q));
+          const matches = filterMatchingProductVariants(products, item.product_name);
           if (matches.length === 0) return;
 
           if (e.key === 'ArrowDown') {
@@ -873,8 +881,7 @@ export const NewBillPOS: React.FC<NewBillPOSProps> = ({ onBillCreated, onCancel,
 
       {/* Flipkart-Style Smart Product Suggestions Dropdown */}
       {(() => {
-        const query = item.product_name.trim().toLowerCase();
-        const matches = query.length > 0 ? products.filter((p) => p.name.toLowerCase().includes(query)) : [];
+        const matches = filterMatchingProductVariants(products, item.product_name);
         const isSuggestionsOpen = activeProductRowId === item.id && matches.length > 0;
 
         return (

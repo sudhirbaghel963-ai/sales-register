@@ -182,15 +182,28 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               </span>
             </div>
             <p className="text-[11px] text-text-muted mt-0.5">
+              {product.main_product_name && product.sub_product_name && (
+                <>
+                  Hierarchy:{' '}
+                  <strong className="text-text-primary">
+                    {product.main_product_name} → {product.sub_product_name}
+                    {product.variant_size ? ` → ${product.variant_size}` : ''}
+                  </strong>{' '}
+                  •{' '}
+                </>
+              )}
               Unit: <strong className="text-text-primary">{product.default_unit || 'Piece'}</strong> •
               Min Alert:{' '}
               <strong className="text-text-primary font-mono">
                 {formatStockQty(product.min_stock_alert ?? 0)}
               </strong>
-              {product.barcode && (
+              {(product.sku || product.barcode) && (
                 <>
                   {' '}
-                  • SKU/Barcode: <strong className="font-mono text-text-primary">{product.barcode}</strong>
+                  • SKU/Code:{' '}
+                  <strong className="font-mono text-text-primary">
+                    {product.sku || product.barcode}
+                  </strong>
                 </>
               )}
             </p>

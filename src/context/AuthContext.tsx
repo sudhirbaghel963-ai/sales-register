@@ -18,11 +18,14 @@ interface AuthContextType {
   profile: UserProfile | null;
   session: Session | null;
   loading: boolean;
+  authError: string | null;
   isAdmin: boolean;
   isPartner: boolean;
   isSalesOperator: boolean;
   hasFullAccess: boolean;
   signIn: (userId: string, password: string) => Promise<{ error: Error | null }>;
+  signInWithGoogle: () => Promise<{ error: Error | null }>;
+  clearAuthError: () => void;
   signOut: () => Promise<void>;
 }
 
@@ -77,6 +80,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [authError, setAuthError] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const searchParams = new URLSearchParams(window.location.search);
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const rawDesc =
+      searchParams.get('error_description') ||
+      hashParams.get('error_description') ||
+      searchParams.get('error') ||
+      hashParams.get('error');
+    return rawDesc ? decodeURIComponent(rawDesc.replace(/\+/g, ' ')) : null;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (
+      window.location.search.includes('error') ||
+      window.location.hash.includes('error')
+    ) {
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+  }, []);
 
   const isConfigured = Boolean(
     import.meta.env.VITE_SUPABASE_URL && 
@@ -152,14 +176,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (session?.user) {
         const userProfile = await fetchProfile(session.user.id);
         if (!mounted) return;
-        if (userProfile && !userProfile.is_active) {
+        if (!userProfile || !userProfile.is_active) {
           await supabase.auth.signOut();
           loadedProfileRef.current = null;
           clearAllAppCaches();
           setSession(null);
           setUser(null);
           setProfile(null);
+          setAuthError(
+            'This account is not authorized or has been deactivated. Contact the Administrator.'
+          );
         } else {
+          setAuthError(null);
           setProfile(userProfile);
         }
       }
@@ -173,17 +201,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setSession(session);
         setUser(session?.user ?? null);
         if (session?.user) {
-          const forceRefresh = event === 'USER_UPDATED';
+          const forceRefresh = event === 'USER_UPDATED' || event === 'SIGNED_IN';
           const userProfile = await fetchProfile(session.user.id, forceRefresh);
           if (!mounted) return;
-          if (userProfile && !userProfile.is_active) {
+          if (!userProfile || !userProfile.is_active) {
             await supabase.auth.signOut();
             loadedProfileRef.current = null;
             clearAllAppCaches();
             setSession(null);
             setUser(null);
             setProfile(null);
+            setAuthError(
+              'This account is not authorized or has been deactivated. Contact the Administrator.'
+            );
           } else {
+            setAuthError(null);
             setProfile(userProfile);
           }
         } else {
@@ -203,6 +235,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Sign In using User ID and Password
   const signIn = async (userId: string, pass: string): Promise<{ error: Error | null }> => {
+    setAuthError(null);
     const cleanId = userId.toLowerCase().trim();
 
     if (!isConfigured) {
@@ -243,6 +276,42 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return { error: null };
   };
 
+  // Continue with Google OAuth
+  const signInWithGoogle = async (): Promise<{ error: Error | null }> => {
+    setAuthError(null);
+
+    if (!isConfigured) {
+      return {
+        error: new Error('Google Sign-In requires live Supabase authentication configuration.'),
+      };
+    }
+
+    const redirectTo = typeof window !== 'undefined' ? window.location.origin : undefined;
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo,
+        queryParams: {
+          prompt: 'select_account',
+        },
+      },
+    });
+
+    if (error) {
+      return {
+        error: new Error(
+          error.message || 'Could not start Google Sign-In. Please verify Google OAuth settings in Supabase.'
+        ),
+      };
+    }
+
+    return { error: null };
+  };
+
+  const clearAuthError = useCallback(() => {
+    setAuthError(null);
+  }, []);
+
   const signOut = async () => {
     loadedProfileRef.current = null;
     clearAllAppCaches();
@@ -270,11 +339,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     profile,
     session,
     loading,
+    authError,
     isAdmin,
     isPartner,
     isSalesOperator,
     hasFullAccess,
     signIn,
+    signInWithGoogle,
+    clearAuthError,
     signOut,
   };
 
